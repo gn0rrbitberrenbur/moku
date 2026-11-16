@@ -29,7 +29,6 @@ endif()
 # FetchContent or add_subdirectory, only the moku_core library is built unless requested.
 option(MOKU_BUILD_ENGINE "Build the gomocup_moku and extended_moku executables" ON)
 option(MOKU_BUILD_TESTS  "Build the GoogleTest suites"                          ON)
-option(MOKU_BUILD_PYTHON "Build the pymoku pybind11 module"                     ON)
 option(MOKU_BUILD_NNUE   "Build the nnue_gen dataset generator"                 ON)
 option(MOKU_BUILD_CLI    "Build the moku_cli application" ON)
 option(MOKU_BUILD_WASM   "Build the WebAssembly extended engine"                OFF)
@@ -48,13 +47,9 @@ if(MOKU_BUILD_CLI)
     add_subdirectory(cli)
 endif()
 
-if(MOKU_BUILD_PYTHON)
-    add_subdirectory(python_bindings)
-endif()
-
 if(MOKU_BUILD_NNUE)
     add_subdirectory(nnue/generate_dataset)
 endif()
 
 message(STATUS "moku ${MOKU_VERSION} | engine=${MOKU_BUILD_ENGINE} tests=${MOKU_BUILD_TESTS} "
-               "python=${MOKU_BUILD_PYTHON} nnue=${MOKU_BUILD_NNUE} wasm=${MOKU_BUILD_WASM}")
+               "nnue=${MOKU_BUILD_NNUE} wasm=${MOKU_BUILD_WASM}")

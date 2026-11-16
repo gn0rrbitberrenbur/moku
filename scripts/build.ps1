@@ -8,7 +8,6 @@ cmake -S $repoRoot -B $buildDir -DCMAKE_BUILD_TYPE=Release `
     -DMOKU_BUILD_WASM=OFF `
     -DMOKU_BUILD_ENGINE=ON `
     -DMOKU_BUILD_TESTS=ON `
-    -DMOKU_BUILD_PYTHON=ON `
     -DMOKU_BUILD_NNUE=ON
 $exitCode = $LASTEXITCODE
 if ($exitCode -ne 0)

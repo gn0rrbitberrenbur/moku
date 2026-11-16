@@ -30,7 +30,6 @@ moku/
 │       ├── tt/ - transposition table and hashing
 │       ├── benchmark/ - benchmark utilities
 │       └── tests/ - unit and protocol tests
-├── python_bindings/ - Python bindings built with pybind11
 ├── nnue/
 │   └── generate_dataset/ - dataset generation utilities for NNUE experiments
 ├── scripts/ - convenience scripts for building and running tests on Windows and Linux
@@ -56,7 +55,7 @@ cmake --build build --config Release
 ctest --test-dir build -C Release --output-on-failure --no-tests=error
 ```
 
-To build only selected components, set the corresponding `MOKU_BUILD_ENGINE`, `MOKU_BUILD_TESTS`, `MOKU_BUILD_PYTHON`, or `MOKU_BUILD_NNUE`
+To build only selected components, set the corresponding `MOKU_BUILD_ENGINE`, `MOKU_BUILD_TESTS`, or `MOKU_BUILD_NNUE`
 CMake option to `OFF` during configuration.
 
 ### WebAssembly build

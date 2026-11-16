@@ -138,7 +138,7 @@ The root project requires CMake >=3.15 and C++17. The verification commands belo
 CMake/CTest >=3.20 for `--test-dir` support. Run them from the repository root:
 
 ```sh
-cmake -S . -B build-engine -DCMAKE_BUILD_TYPE=Release -DMOKU_BUILD_ENGINE=ON -DMOKU_BUILD_TESTS=ON -DMOKU_BUILD_PYTHON=OFF -DMOKU_BUILD_NNUE=OFF
+cmake -S . -B build-engine -DCMAKE_BUILD_TYPE=Release -DMOKU_BUILD_ENGINE=ON -DMOKU_BUILD_TESTS=ON -DMOKU_BUILD_NNUE=OFF
 cmake --build build-engine --config Release --target gomocup_moku extended_moku moku_tests gomocup_protocol_tests extended_protocol_tests
 ctest --test-dir build-engine -C Release --output-on-failure --no-tests=error
 ```

@@ -23,10 +23,6 @@ Repository-relative paths:
 | `engine/docs/` | Module references; entry point `docsOverview.md` |
 | `engine/CMakeLists.txt` | Additional engine build description; inspect root routing before editing |
 | `nnue/generate_dataset/` | Tactical-safe self-play CLI, v3 shards and manifests, NumPy reader, quality analysis and tests |
-| `python_bindings/src/bindings.cpp` | pybind11 API definitions |
-| `python_bindings/python/pymoku/` | Python package, extension re-export, typing marker |
-| `python_bindings/tests/` | pytest coverage for the extension |
-| `pyproject.toml` | Python metadata, scikit-build-core, wheel and cibuildwheel settings |
 | `scripts/` | Paired PowerShell/Bash build and CTest convenience scripts |
 | `.github/workflows/build.yml` | Ubuntu/Windows engine artifact and tagged-release workflow |
 | `.clang-format` | Repository C++ formatting configuration |
@@ -35,7 +31,6 @@ Read the relevant scoped instructions before editing:
 
 - `.github/instructions/engine.instructions.md` for `engine/**`.
 - `.github/instructions/nnue_dataset_generation.instructions.md` for `nnue/**`.
-- `.github/instructions/python_bindings.instructions.md` for `python_bindings/**`.
 
 Search debug metrics are `[METRICS]` JSON on stderr, with periodic
 `search_progress` and unconditional final `search_finished` events when enabled.
@@ -51,21 +46,17 @@ with decoded text and exact bytes. Verify logging with
 
 - Configure the complete repository with CMake 3.15 or newer and a C++17 compiler.
 	The root adds `engine/moku`; its `moku_core` target publishes C++17 and PIC.
-- `moku_core` has the alias `moku::core`. Python and NNUE link this local library.
+- `moku_core` has the alias `moku::core`. NNUE links this local library.
 - GoogleTest is fetched at `v1.14.0` when tests are enabled. pybind11 discovery first
 	uses an installed CMake package, then FetchContent at `v3.0.1`. Dependency downloads
 	require network access or provisioned FetchContent source overrides.
-- Python metadata requires Python >=3.10, `scikit-build-core>=0.10`, `pybind11>=3.0`,
-	and runtime `numpy<2.5`. The `test` extra adds pytest. cibuildwheel selects CPython
-	3.10 through 3.14; distinguish this wheel matrix from the Python minimum.
 - `VERSION` supplies root/package metadata. Runtime `GameConfig::version` uses the
 	`MOKU_VERSION` compile definition, with `"unknown"` as its header fallback. Verify
 	the target's compile definitions when changing version reporting.
 
 ## Build And Test
 
-Run commands from the repository root. Each of `MOKU_BUILD_ENGINE`, `MOKU_BUILD_TESTS`,
-`MOKU_BUILD_PYTHON`, and `MOKU_BUILD_NNUE` defaults to `ON`. `MOKU_BUILD_WASM` defaults
+Run commands from the repository root. Each of `MOKU_BUILD_ENGINE`, `MOKU_BUILD_TESTS`, and `MOKU_BUILD_NNUE` defaults to `ON`. `MOKU_BUILD_WASM` defaults
 to `OFF`; configure WASM separately with Emscripten. The local core is built
 independently of these feature switches. `MOKU_WARNINGS_AS_ERRORS` defaults to `OFF`.
 For a top-level single-configuration build, the default configuration is `Release`.
@@ -84,7 +75,7 @@ ctest --test-dir build -C Release --output-on-failure --no-tests=error
 Engine-only verification, with a separate build directory to isolate cached options:
 
 ```sh
-cmake -S . -B build-engine -DCMAKE_BUILD_TYPE=Release -DMOKU_BUILD_ENGINE=ON -DMOKU_BUILD_TESTS=ON -DMOKU_BUILD_PYTHON=OFF -DMOKU_BUILD_NNUE=OFF
+cmake -S . -B build-engine -DCMAKE_BUILD_TYPE=Release -DMOKU_BUILD_ENGINE=ON -DMOKU_BUILD_TESTS=ON -DMOKU_BUILD_NNUE=OFF
 cmake --build build-engine --config Release --target gomocup_moku extended_moku moku_tests gomocup_protocol_tests extended_protocol_tests
 ctest --test-dir build-engine -C Release --output-on-failure --no-tests=error
 ```

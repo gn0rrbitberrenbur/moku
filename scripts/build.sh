@@ -27,7 +27,6 @@ if cmake -S "$repo_root" -B "$build_dir" -DCMAKE_BUILD_TYPE=Release \
     -DMOKU_BUILD_WASM=OFF \
     -DMOKU_BUILD_ENGINE=ON \
     -DMOKU_BUILD_TESTS=ON \
-    -DMOKU_BUILD_PYTHON=ON \
     -DMOKU_BUILD_NNUE=ON; then
     :
 else
