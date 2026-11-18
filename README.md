@@ -4,7 +4,7 @@ Moku is a C++17 Gomoku engine.
 ## Project overview
 The engine uses a minimax-style search to find the best moves. It is designed to run as a protocol-based engine: commands are read from standard input and results are written to standard output.
 
-The repository is organized as a CMake project and supports building engine binaries, tests, Python bindings, and NNUE tools from a single root configuration.
+The repository is organized as a CMake project and supports building engine binaries, tests, and NNUE tools from a single root configuration.
 
 ## Repository structure
 ```
@@ -12,16 +12,6 @@ moku/
 ├── CMakeLists.txt - top-level CMake configuration and project-wide options
 ├── benchmarking/ — Paired engine matches, protocol logging, and Elo/SPRT strength comparison
 ├── cmake/ - shared CMake modules for compiler warnings and dependencies
-├── cli/ - command-line application and terminal UI for playing and testing the engine
-│   └── moku-cli/
-│       ├── board/ - board state and move handling for the CLI
-│       ├── engine/ - engine integration and protocol communication
-│       ├── file_handling/ - loading and saving configuration or game data
-│       ├── process/ - process management for engine lifecycles
-│       ├── settings/ - CLI settings and configuration management
-│       ├── tests/ - CLI-specific test suite
-│       ├── ui/ - terminal rendering, input handling, and menus
-│       └── main.cpp - entry point for the CLI application
 ├── engine/ - engine source tree and documentation
 │   └── moku/
 │       ├── game/ - board logic and game rules

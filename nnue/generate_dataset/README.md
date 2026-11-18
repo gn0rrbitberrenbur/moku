@@ -25,7 +25,7 @@ The build commands assume an existing root build with `MOKU_BUILD_NNUE=ON` and
 directory. A clean NNUE-only configuration is:
 
 ```powershell
-cmake -S . -B build-nnue -DMOKU_BUILD_ENGINE=OFF -DMOKU_BUILD_CLI=OFF -DMOKU_BUILD_PYTHON=OFF -DMOKU_BUILD_NNUE=ON -DMOKU_BUILD_TESTS=ON
+cmake -S . -B build-nnue -DMOKU_BUILD_ENGINE=OFF -DMOKU_BUILD_NNUE=ON -DMOKU_BUILD_TESTS=ON
 ```
 
 ## Options
