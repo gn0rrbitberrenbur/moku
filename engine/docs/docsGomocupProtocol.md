@@ -135,8 +135,7 @@ the manager sends `RESTART` first if a game is already in progress.
 **moku:** The existing board is discarded when `BOARD` is received. Only field
 values `1` and `2` are applied; `3` is not implemented. The engine uses stone
 counts to infer the colors: equal counts put the engine on move as Black, and
-one extra opponent stone puts it on move as White. Both cases are covered by
-the [binary protocol tests](docsTests.md#4-protocol-test-harness).
+one extra opponent stone puts it on move as White.
 Incomplete or invalid blocks are not comprehensively validated.
 
 ## 4. Settings with INFO

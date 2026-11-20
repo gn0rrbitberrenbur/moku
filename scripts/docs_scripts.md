@@ -34,8 +34,7 @@ CMake for that target.
 - `./run/run_all_tests.ps1` and `./run/run_all_tests.sh` run every CTest case discovered in `build/`.
 - The selective `./run/run_engine_unit_tests`, `./run/run_gomocup_protocol_tests` scripts filter CTest names using 	executable names or `tests`.
 	CMake currently registers GoogleTest cases by suite and case, so these filters do
-	not match the discovered names. Use `ctest -N` and the suite filters in
-	[docsTests.md](../engine/docs/docsTests.md) instead.
+	not match the discovered names. Use `ctest -N` and the suite filters.
 
 CTest runner scripts operate on an existing `build/` directory; build the relevant
 targets first. CTest's `--test-dir` option requires CMake 3.20 or newer.

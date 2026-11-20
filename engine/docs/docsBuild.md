@@ -118,5 +118,4 @@ the CMake/runtime project version in `VERSION`.
 - [build.yml](../../.github/workflows/build.yml): build matrix and release jobs.
 - [Build scripts](../../scripts): native and WebAssembly convenience scripts.
 - [.clang-format](../../.clang-format): formatting rules.
-- [Test reference](docsTests.md): focused validation commands.
 - [Project README](../../README.md): quick-start instructions.

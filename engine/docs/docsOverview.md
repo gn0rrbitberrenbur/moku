@@ -17,7 +17,6 @@ limitations. Examples assume a supported board size and valid positions.
 | Engine | [docsEngine.md](docsEngine.md) | Executable entry points and command processing |
 | Gomocup protocol | [docsGomocupProtocol.md](docsGomocupProtocol.md) | Standard commands and compatibility notes |
 | Extended protocol | [docsExtendedProtocol.md](docsExtendedProtocol.md) | Display, help, and search metrics |
-| Tests | [docsTests.md](docsTests.md) | GoogleTest suites and focused validation |
 | Build and release | [docsBuild.md](docsBuild.md) | CMake targets, dependencies, and CI |
 
 ## 2. Runtime Architecture
