@@ -18,7 +18,7 @@ public:
         int open_ends;
     };
 
-    // merged single-scan result used by evaluate_board
+    // Legacy line-result type retained for API compatibility.
     struct LineEval
     {
         int window_score;
@@ -39,6 +39,4 @@ public:
     int score_window(const Board& board, int pos, int dx, int dy, bool is_black) const;
     bool is_line_dead(const Board& board, int pos, int dx, int dy, int count, bool is_black) const;
 
-private:
-    LineEval scan_line(const Board& board, int pos, int dx, int dy, bool is_black) const;
 };

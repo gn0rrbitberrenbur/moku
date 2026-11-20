@@ -8,7 +8,7 @@ startup_timeout_ms = 10000
 metrics_interval_ms = 100
 depth = 12
 # Maximum recursive nodes per search; 0 disables the limit.
-max_nodes = 1000000
+max_nodes = 100000
 
 [technical]
 # Each engine searches each position this many times in a fresh process.
@@ -19,12 +19,12 @@ repetitions = 5
 # Reference first, candidate second. No shell is used.
 [[engines]]
 name = "reference"
-command = ['C:\python\moku-main\moku-main\build\engine\moku\extended_moku.exe']
+command = ['']
 cwd = ".."
 
 [[engines]]
 name = "candidate"
-command = ['C:\python\moku-main\moku-main\build\engine\moku\extended_moku.exe']
+command = ['']
 cwd = ".."
 
 [sprt]

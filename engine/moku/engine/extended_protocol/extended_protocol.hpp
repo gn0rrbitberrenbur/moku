@@ -32,9 +32,6 @@ protected:
     void cmd_display();
     void cmd_help();
     void cmd_metrics(std::istringstream& iss);
-
-    // todo
-    void cmd_benchmark(std::istringstream& iss);
     void cmd_analyze(std::istringstream& iss);
 
 public:

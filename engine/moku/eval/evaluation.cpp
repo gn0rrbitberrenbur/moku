@@ -1,9 +1,13 @@
 #include "evaluation.hpp"
 
 #include "../game/board.hpp"
+#include "../score.hpp"
 #include "config.hpp"
 
+#include <algorithm>
+#include <array>
 #include <cmath>
+#include <cstdint>
 
 /**
  * This file implements the Evaluation class defined in ../include/agent/evaluation.hpp, which takes
@@ -24,6 +28,112 @@ constexpr int DY[] = {0, 1, 1, -1};
 
 // score of a gap-aware 5-cell window by number of own stones it contains
 constexpr int WINDOW_SCORE[6] = {0, 1, 10, 120, 1200, 100000};
+
+constexpr int SINGLE_WINDOW_SCORE = 1;
+constexpr int TWO_WINDOW_SCORE = 10;
+constexpr int THREE_SCORE = 120;
+constexpr int OPEN_THREE_SCORE = 500;
+constexpr int WINNING_SQUARE_SCORE = 6000;
+constexpr int MULTIPLE_WINNING_SQUARES_BONUS = 10000;
+constexpr int FIVE_SCORE = 50000;
+
+struct PatternFeatures
+{
+    int score = 0;
+    std::bitset<MAX_SQUARES> winning_squares;
+    bool five = false;
+};
+
+struct ThreePattern
+{
+    std::uint32_t stones = 0;
+    bool open = false;
+};
+
+void score_line(const Board& board, const std::array<int, MAX_SIZE>& line, int length,
+                PatternFeatures& black, PatternFeatures& white)
+{
+    std::array<std::uint32_t, 2> stones{};
+    for (int i = 0; i < length; ++i)
+    {
+        if (board.black[line[i]])
+            stones[0] |= std::uint32_t{1} << i;
+        if (board.white[line[i]])
+            stones[1] |= std::uint32_t{1} << i;
+    }
+
+    for (int color = 0; color < 2; ++color)
+    {
+        PatternFeatures& features = color == 0 ? black : white;
+        const std::uint32_t own = stones[color];
+        const std::uint32_t opponent = stones[1 - color];
+        if (own == 0)
+            continue;
+        std::array<ThreePattern, MAX_SIZE> threes{};
+        int three_count = 0;
+
+        for (int start = 0; start + 5 <= length; ++start)
+        {
+            const std::uint32_t mask = std::uint32_t{31} << start;
+            if (opponent & mask)
+                continue;
+
+            const std::uint32_t occupied = own & mask;
+            int count = 0;
+            for (int i = 0; i < 5; ++i)
+                count += (occupied >> (start + i)) & 1u;
+
+            if (count == 1)
+                features.score += SINGLE_WINDOW_SCORE;
+            else if (count == 2)
+                features.score += TWO_WINDOW_SCORE;
+            else if (count == 3)
+            {
+                bool found = false;
+                for (int i = 0; i < three_count; ++i)
+                    found = found || threes[i].stones == occupied;
+                if (!found)
+                    threes[three_count++].stones = occupied;
+            }
+            else if (count == 4)
+            {
+                for (int i = 0; i < 5; ++i)
+                {
+                    if (!(occupied & (std::uint32_t{1} << (start + i))))
+                        features.winning_squares.set(line[start + i]);
+                }
+            }
+            else if (count == 5)
+                features.five = true;
+        }
+
+        // An open three can become .XXXX. in one move, including a broken three.
+        for (int start = 0; three_count > 0 && start + 6 <= length; ++start)
+        {
+            const std::uint32_t outer =
+                (std::uint32_t{1} << start) | (std::uint32_t{1} << (start + 5));
+            const std::uint32_t middle = std::uint32_t{15} << (start + 1);
+            if (((own | opponent) & outer) || (opponent & middle))
+                continue;
+            const std::uint32_t pattern = own & middle;
+            for (int i = 0; i < three_count; ++i)
+            {
+                if (threes[i].stones == pattern)
+                    threes[i].open = true;
+            }
+        }
+        for (int i = 0; i < three_count; ++i)
+            features.score += threes[i].open ? OPEN_THREE_SCORE : THREE_SCORE;
+    }
+}
+
+int pattern_score(const PatternFeatures& features)
+{
+    const int winning_count = static_cast<int>(features.winning_squares.count());
+    return features.score + winning_count * WINNING_SQUARE_SCORE +
+           (winning_count >= 2 ? MULTIPLE_WINNING_SQUARES_BONUS : 0) +
+           (features.five ? FIVE_SCORE : 0);
+}
 
 void init_tables(int size)
 {
@@ -116,85 +226,6 @@ inline Evaluator::LineInfo Evaluator::analyze_line_fast(const Board& board, int 
 }
 
 /**
- * Merged single-scan line analysis used by evaluate_board. In one forward walk
- * it computes the gap-aware window score (any opponent stone or an edge overrun
- * makes the window worthless) together with the length of the leading solid run,
- * then inspects the two boundary cells for open ends. Replaces the previous
- * three separate passes (analyze_line_fast, is_line_dead, score_window).
- * @param board ; const Board& ; the current state of the board
- * @param pos ; int ; the run start position
- * @param dx ; int ; x-direction of the line
- * @param dy ; int ; y-direction of the line
- * @param is_black ; bool ; true for black, false for white
- * @return LineEval ; window score, leading consecutive count and open-end count
- */
-inline Evaluator::LineEval Evaluator::scan_line(const Board& board, int pos, int dx, int dy,
-                                                bool is_black) const
-{
-
-    const int SIZE = g_config.board_size;
-    const auto& own = is_black ? board.black : board.white;
-    const auto& opp = is_black ? board.white : board.black;
-
-    const int row = pos / SIZE;
-    const int col = pos % SIZE;
-
-    int own_count = 0;
-    int consec = 0;
-    bool consec_run = true;
-    bool opp_in_window = false;
-    bool window_fits = true;
-
-    int r = row, c = col;
-    for (int i = 0; i < 5; i++)
-    {
-        if (r < 0 || r >= SIZE || c < 0 || c >= SIZE)
-        {
-            window_fits = false;
-            break;
-        }
-        const int p = r * SIZE + c;
-        if (opp[p])
-        {
-            opp_in_window = true;
-            break;
-        }
-        if (own[p])
-        {
-            own_count++;
-            if (consec_run)
-                consec++;
-        }
-        else
-            consec_run = false;
-        r += dy;
-        c += dx;
-    }
-
-    int window_score = 0;
-    if (window_fits && !opp_in_window && own_count > 0)
-        window_score = WINDOW_SCORE[own_count];
-
-    int open_ends = 0;
-    const int br = row - dy, bc = col - dx;
-    if (br >= 0 && br < SIZE && bc >= 0 && bc < SIZE)
-    {
-        const int p = br * SIZE + bc;
-        if (!opp[p] && !own[p])
-            open_ends++;
-    }
-    const int fr = row + dy * consec, fc = col + dx * consec;
-    if (fr >= 0 && fr < SIZE && fc >= 0 && fc < SIZE)
-    {
-        const int p = fr * SIZE + fc;
-        if (!opp[p] && !own[p])
-            open_ends++;
-    }
-
-    return {window_score, consec, open_ends};
-}
-
-/**
  * This function evaluates the current state of the board and returns a score representing how
  * favorable the position is for the black player. A positive score indicates an advantage for
  * black, while a negative score indicates an advantage for white The evaluation considers the
@@ -215,67 +246,44 @@ float Evaluator::evaluate_board(const Board& board) const
     init_tables(SIZE);
 
     int score = 0;
-    int black_threats = 0, white_threats = 0;
-    int black_winning = 0, white_winning = 0;
-
-    // single pass over occupied squares; each run scored once via one line scan
     for (int pos = 0; pos < SQUARES; pos++)
     {
-        const bool blk = board.black[pos];
-        const bool wht = board.white[pos];
-        if (!blk && !wht)
-            continue;
+        score += (static_cast<int>(board.black[pos]) - static_cast<int>(board.white[pos])) *
+                 position_scores[pos];
+    }
 
-        const bool is_black = blk;
-        const int sign = is_black ? 1 : -1;
-        const auto& own = is_black ? board.black : board.white;
-
-        score += sign * position_scores[pos];
-
+    PatternFeatures black;
+    PatternFeatures white;
+    for (int pos = 0; pos < SQUARES; ++pos)
+    {
         const int row = pos / SIZE;
         const int col = pos % SIZE;
-
-        for (int d = 0; d < 4; d++)
+        for (int d = 0; d < 4; ++d)
         {
             const int dx = DX[d];
             const int dy = DY[d];
-
-            // only score from the start of a solid run to avoid recounting it
             const int prev_row = row - dy;
             const int prev_col = col - dx;
-            if (prev_row >= 0 && prev_row < SIZE && prev_col >= 0 && prev_col < SIZE &&
-                own[prev_row * SIZE + prev_col])
+            if (prev_row >= 0 && prev_row < SIZE && prev_col >= 0 && prev_col < SIZE)
                 continue;
-
-            const LineEval le = scan_line(board, pos, dx, dy, is_black);
-            score += sign * le.window_score;
-
-            if (le.consec >= 4 && le.open_ends >= 1)
+            std::array<int, MAX_SIZE> line{};
+            int length = 0;
+            int r = row;
+            int c = col;
+            while (r >= 0 && r < SIZE && c >= 0 && c < SIZE)
             {
-                if (is_black)
-                    black_winning++;
-                else
-                    white_winning++;
+                line[length++] = r * SIZE + c;
+                r += dy;
+                c += dx;
             }
-            else if (le.consec >= 3 && le.open_ends >= 1)
-            {
-                if (is_black)
-                    black_threats++;
-                else
-                    white_threats++;
-            }
+            if (length >= 5)
+                score_line(board, line, length, black, white);
         }
     }
+    score += pattern_score(black) - pattern_score(white);
 
-    if (black_winning)
-        score += 30000 * black_winning;
-    if (white_winning)
-        score -= 30000 * white_winning;
-
-    // tempo bonus, scaled so it is not drowned out by pattern scores
-    score += 50 * (black_threats - white_threats);
-
-    return static_cast<float>(score);
+    return std::clamp(static_cast<float>(score), -moku::score::MAX_HEURISTIC_SCORE,
+                      moku::score::MAX_HEURISTIC_SCORE);
 }
 
 /**

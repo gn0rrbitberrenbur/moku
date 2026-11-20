@@ -1,13 +1,12 @@
 find_package(Threads REQUIRED)
 
-# Core library (board, evaluation, search, transposition table, benchmark)
+# Core library (board, evaluation, search, transposition table)
 add_library(moku_core STATIC
     game/tools/algebraic_to_index.cpp
     game/board.cpp
     eval/evaluation.cpp
     search/minimax.cpp
     tt/transposition_table.cpp
-    benchmark/benchmark.cpp
 )
 add_library(moku::core ALIAS moku_core)
 
@@ -75,16 +74,16 @@ endif()
 if(MOKU_BUILD_TESTS)
     include(GoogleTest)
 
-    add_executable(moku_tests
-        tests/engine_tests/tests_algebraic_conversion.cpp
-        tests/engine_tests/tests_board.cpp
-        tests/engine_tests/tests_evaluator.cpp
-        tests/engine_tests/tests_search_metrics.cpp
-        tests/engine_tests/tests_transposition_table.cpp
+    add_executable(engine_unit_tests
+        tests/engine_unit_tests/tests_algebraic_conversion.cpp
+        tests/engine_unit_tests/tests_board.cpp
+        tests/engine_unit_tests/tests_evaluator.cpp
+        tests/engine_unit_tests/tests_search_metrics.cpp
+        tests/engine_unit_tests/tests_transposition_table.cpp
     )
-    target_link_libraries(moku_tests PRIVATE moku_gomocup_engine GTest::gtest_main)
-    moku_enable_warnings(moku_tests)
-    gtest_discover_tests(moku_tests DISCOVERY_TIMEOUT 30)
+    target_link_libraries(engine_unit_tests PRIVATE moku_gomocup_engine GTest::gtest_main)
+    moku_enable_warnings(engine_unit_tests)
+    gtest_discover_tests(engine_unit_tests DISCOVERY_TIMEOUT 30)
 
     add_executable(gomocup_protocol_tests tests/protocol_tests/gomocup_protocol_test.cpp)
     target_link_libraries(gomocup_protocol_tests PRIVATE moku_gomocup_engine GTest::gtest_main)

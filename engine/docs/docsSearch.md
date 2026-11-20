@@ -41,12 +41,15 @@ The recursive routine:
 7. Stores an exact score or bound unless the search was aborted.
 
 An empty candidate list at an internal node returns zero. Move wins use scores
-near `+100000` for black and `-100000` for white, with a depth-related adjustment.
+near `+1000000` for black and `-1000000` for white, adjusted by the actual ply
+from the root so faster wins are preferred. Mate scores are normalized by ply
+when stored in or read from the transposition table. Static heuristic evaluations
+are clamped to `[-50000, +50000]`, safely below the `90000` mate-score threshold.
 Leaf evaluation uses the handcrafted evaluator rather than a learned model.
 
-The fixed-depth root path orders by center proximity and enters recursion
-directly. The timed roots use tactical priorities and explicitly detect wins
-after root moves. These entry points are therefore not identical wrappers.
+The fixed-depth root path orders by center proximity. The timed roots use tactical
+priorities. All root paths detect wins after root moves; their ordering and
+search-window behavior differ.
 
 ## 3. Timed Iterative Deepening
 The single-threaded timed path searches depths 1 through the configured maximum.
@@ -134,7 +137,8 @@ sole-candidate returns. Periodic events use `search_progress`.
 | `root_candidates_count` | Number of generated root candidates before search, independent of the stored root result vector |
 
 TT contents and occupancy persist between searches until `clear_tt()` or a
-capacity-changing `set_tt_max_memory()`. The extended engine exposes the latter
+capacity-changing `set_tt_max_memory()`. Both protocol handlers clear the table
+when `START` initializes a new board. The extended engine exposes the latter
 through [INFO max_memory](docsExtendedProtocol.md#info-max_memory).
 Other counters and gauges reset per search. The SMP timed path's sole-candidate
 early return performs no iteration and reports completed depth zero. The

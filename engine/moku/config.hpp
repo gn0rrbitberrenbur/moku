@@ -12,7 +12,7 @@ struct GameConfig
     // version of the game engine
     std::string version = MOKU_VERSION;
 
-    // must be between 5 and 19 inclusive
+    // Gomocup accepts sizes 5..20; the NNUE generator restricts its own size to 5..19.
     int board_size = 15;
 
     // maximum search depth for the engine

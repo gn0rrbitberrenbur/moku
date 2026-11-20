@@ -1,4 +1,5 @@
 #include "tt/transposition_table.hpp"
+#include "../score.hpp"
 
 #include <algorithm>
 #include <stdexcept>
@@ -52,8 +53,7 @@ void TranspositionTable::set_max_memory(uint64_t max_memory_bytes)
 /**
  * This function initializes the Zobrist hashing arrays for both black and white pieces,
  * as well as the turn hash.
- * It uses a fixed seed for reproducibility, and only initializes up to the current board size
- * defined in the configuration.
+ * It uses a fixed seed for reproducibility and initializes every square supported by Board.
  * @param None
  * @return void
  */
@@ -61,9 +61,7 @@ void TranspositionTable::init_zobrist()
 {
     std::mt19937_64 rng(12345);
 
-    int current_squares = g_config.squares();
-
-    for (int i = 0; i < current_squares; i++)
+    for (int i = 0; i < MAX_SQUARES; i++)
     {
         zobrist_black[i] = rng();
         zobrist_white[i] = rng();
@@ -73,8 +71,7 @@ void TranspositionTable::init_zobrist()
 
 /**
  * This function computes the Zobrist hash for a given board state and player turn.
- * It iterates only up to the current number of squares defined in the configuration,
- * ensuring that it works correctly with different board sizes.
+ * It iterates over the active board dimensions, whose square keys are initialized at construction.
  * @param board The current state of the game board.
  * @param is_black_turn A boolean indicating if it's the black player's turn.
  * @return The computed Zobrist hash for the given board state and player turn.
@@ -116,8 +113,6 @@ uint64_t TranspositionTable::update_hash(uint64_t hash, int move, bool is_black)
     return hash;
 }
 
-static constexpr float MATE = 90000.0f;
-
 /**
  * This function probes the transposition table for a given hash and retrieves the corresponding
  * entry if it exists.
@@ -134,9 +129,9 @@ bool TranspositionTable::probe(uint64_t hash, TTEntry& entry, int ply) const
     if (slot.depth < 0 || slot.key != hash)
         return false;
     entry = slot;
-    if (entry.score >= MATE)
+    if (entry.score >= moku::score::MATE_THRESHOLD)
         entry.score -= static_cast<float>(ply);
-    else if (entry.score <= -MATE)
+    else if (entry.score <= -moku::score::MATE_THRESHOLD)
         entry.score += static_cast<float>(ply);
     return true;
 }
@@ -155,9 +150,9 @@ bool TranspositionTable::probe(uint64_t hash, TTEntry& entry, int ply) const
 void TranspositionTable::store(uint64_t hash, float score, int depth, int flag, int best_move,
                                int ply)
 {
-    if (score >= MATE)
+    if (score >= moku::score::MATE_THRESHOLD)
         score += static_cast<float>(ply);
-    else if (score <= -MATE)
+    else if (score <= -moku::score::MATE_THRESHOLD)
         score -= static_cast<float>(ply);
     const size_t index = hash & tt_mask;
     std::lock_guard<std::mutex> lock(slot_mutexes[index & (LOCK_COUNT - 1)]);

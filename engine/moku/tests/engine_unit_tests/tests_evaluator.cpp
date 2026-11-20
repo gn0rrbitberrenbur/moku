@@ -1,10 +1,32 @@
 #include "config.hpp"
 #include "eval/evaluation.hpp"
+#include "score.hpp"
 
+#include <algorithm>
+#include <cmath>
 #include <gtest/gtest.h>
+#include <set>
+#include <vector>
+
+class EvaluatorTest : public ::testing::Test
+{
+protected:
+    GameConfig saved_config;
+
+    void SetUp() override
+    {
+        saved_config = g_config;
+        g_config.board_size = 15;
+    }
+
+    void TearDown() override
+    {
+        g_config = saved_config;
+    }
+};
 
 // Test cases for the Evaluator class
-TEST(EvaluatorTest, ScorePatternFiveInRow)
+TEST_F(EvaluatorTest, ScorePatternFiveInRow)
 {
     Evaluator eval;
     EXPECT_GE(eval.score_pattern(5, 2), 100000); // win
@@ -12,7 +34,7 @@ TEST(EvaluatorTest, ScorePatternFiveInRow)
     EXPECT_GE(eval.score_pattern(5, 0), 100000);
 }
 
-TEST(EvaluatorTest, ScorePatternFourInRow)
+TEST_F(EvaluatorTest, ScorePatternFourInRow)
 {
     Evaluator eval;
     EXPECT_EQ(eval.score_pattern(4, 2), 50000); // Open-4
@@ -20,7 +42,7 @@ TEST(EvaluatorTest, ScorePatternFourInRow)
     EXPECT_EQ(eval.score_pattern(4, 0), 500);   // Blocked 4
 }
 
-TEST(EvaluatorTest, ScorePatternThreeInRow)
+TEST_F(EvaluatorTest, ScorePatternThreeInRow)
 {
     Evaluator eval;
     EXPECT_EQ(eval.score_pattern(3, 2), 2000); // Open-3
@@ -28,7 +50,7 @@ TEST(EvaluatorTest, ScorePatternThreeInRow)
     EXPECT_EQ(eval.score_pattern(3, 0), 20);   // Blocked 3
 }
 
-TEST(EvaluatorTest, ScorePatternTwoInRow)
+TEST_F(EvaluatorTest, ScorePatternTwoInRow)
 {
     Evaluator eval;
     EXPECT_EQ(eval.score_pattern(2, 2), 50);
@@ -36,7 +58,7 @@ TEST(EvaluatorTest, ScorePatternTwoInRow)
     EXPECT_EQ(eval.score_pattern(2, 0), 2);
 }
 
-TEST(EvaluatorTest, ScorePatternSingle)
+TEST_F(EvaluatorTest, ScorePatternSingle)
 {
     Evaluator eval;
     EXPECT_EQ(eval.score_pattern(1, 2), 3);
@@ -44,7 +66,7 @@ TEST(EvaluatorTest, ScorePatternSingle)
     EXPECT_EQ(eval.score_pattern(1, 0), 0);
 }
 
-TEST(EvaluatorTest, PositionScoreCenter)
+TEST_F(EvaluatorTest, PositionScoreCenter)
 {
     Evaluator eval;
     int center_pos = 7 * 15 + 7; // Middle of board (H8)
@@ -53,7 +75,7 @@ TEST(EvaluatorTest, PositionScoreCenter)
     EXPECT_GT(eval.position_score(center_pos), eval.position_score(corner_pos));
 }
 
-TEST(EvaluatorTest, PositionScoreSymmetry)
+TEST_F(EvaluatorTest, PositionScoreSymmetry)
 {
     Evaluator eval;
     // Symmetric positions should have the same score
@@ -63,7 +85,7 @@ TEST(EvaluatorTest, PositionScoreSymmetry)
     EXPECT_EQ(eval.position_score(pos1), eval.position_score(pos2));
 }
 
-TEST(EvaluatorTest, AnalyzeLineHorizontal)
+TEST_F(EvaluatorTest, AnalyzeLineHorizontal)
 {
     Board board;
     Evaluator eval;
@@ -77,7 +99,7 @@ TEST(EvaluatorTest, AnalyzeLineHorizontal)
     EXPECT_EQ(info.open_ends, 2);
 }
 
-TEST(EvaluatorTest, AnalyzeLineVertical)
+TEST_F(EvaluatorTest, AnalyzeLineVertical)
 {
     Board board;
     Evaluator eval;
@@ -91,7 +113,7 @@ TEST(EvaluatorTest, AnalyzeLineVertical)
     EXPECT_EQ(info.open_ends, 2);
 }
 
-TEST(EvaluatorTest, AnalyzeLineAtEdge)
+TEST_F(EvaluatorTest, AnalyzeLineAtEdge)
 {
     Board board;
     Evaluator eval;
@@ -105,7 +127,7 @@ TEST(EvaluatorTest, AnalyzeLineAtEdge)
     EXPECT_EQ(info.open_ends, 1);
 }
 
-TEST(EvaluatorTest, EvaluateBoardEmpty)
+TEST_F(EvaluatorTest, EvaluateBoardEmpty)
 {
     Board board;
     Evaluator eval;
@@ -114,7 +136,7 @@ TEST(EvaluatorTest, EvaluateBoardEmpty)
     EXPECT_EQ(score, 0.0f); // Empty board should have neutral score
 }
 
-TEST(EvaluatorTest, EvaluateBoardBlackAdvantage)
+TEST_F(EvaluatorTest, EvaluateBoardBlackAdvantage)
 {
     Board board;
     Evaluator eval;
@@ -128,7 +150,7 @@ TEST(EvaluatorTest, EvaluateBoardBlackAdvantage)
     EXPECT_GT(score, 0.0f); // Black in advantage = positive score
 }
 
-TEST(EvaluatorTest, EvaluateBoardWhiteAdvantage)
+TEST_F(EvaluatorTest, EvaluateBoardWhiteAdvantage)
 {
     Board board;
     Evaluator eval;
@@ -142,7 +164,7 @@ TEST(EvaluatorTest, EvaluateBoardWhiteAdvantage)
     EXPECT_LT(score, 0.0f); // White in advantage = negative score
 }
 
-TEST(EvaluatorTest, EvaluateBoardWinBlack)
+TEST_F(EvaluatorTest, EvaluateBoardWinBlack)
 {
     Board board;
     Evaluator eval;
@@ -155,10 +177,10 @@ TEST(EvaluatorTest, EvaluateBoardWinBlack)
     board.make_move(4, true);
 
     float score = eval.evaluate_board(board);
-    EXPECT_GE(score, 100000.0f);
+    EXPECT_EQ(score, moku::score::MAX_HEURISTIC_SCORE);
 }
 
-TEST(EvaluatorTest, EvaluateBoardWinWhite)
+TEST_F(EvaluatorTest, EvaluateBoardWinWhite)
 {
     Board board;
     Evaluator eval;
@@ -171,10 +193,209 @@ TEST(EvaluatorTest, EvaluateBoardWinWhite)
     board.make_move(4, false);
 
     float score = eval.evaluate_board(board);
-    EXPECT_LE(score, -100000.0f);
+    EXPECT_EQ(score, -moku::score::MAX_HEURISTIC_SCORE);
 }
 
-TEST(EvaluatorTest, GetValidMovesEmpty)
+TEST_F(EvaluatorTest, StaticEvaluationIsBounded)
+{
+    Board board;
+    for (int pos = 0; pos < board.squares(); ++pos)
+        board.make_move(pos, true);
+
+    Evaluator eval;
+    EXPECT_EQ(eval.evaluate_board(board), moku::score::MAX_HEURISTIC_SCORE);
+}
+
+TEST_F(EvaluatorTest, EvaluationDistinguishesOpenAndBlockedFours)
+{
+    Evaluator eval;
+    Board open;
+    for (int col = 5; col <= 8; ++col)
+        open.make_move(open.pos(7, col), true);
+
+    Board half_open = open;
+    half_open.make_move(half_open.pos(7, 4), false);
+    Board blocked = half_open;
+    blocked.make_move(blocked.pos(7, 9), false);
+
+    EXPECT_GT(eval.evaluate_board(open), 20000.0f);
+    EXPECT_GT(eval.evaluate_board(half_open), 5000.0f);
+    EXPECT_GT(eval.evaluate_board(open), eval.evaluate_board(half_open) + 10000.0f);
+    EXPECT_GT(eval.evaluate_board(half_open), eval.evaluate_board(blocked) + 5000.0f);
+}
+
+TEST_F(EvaluatorTest, EvaluationFindsBrokenFourAndEdgeWinningField)
+{
+    Evaluator eval;
+    Board broken;
+    for (int col : {4, 5, 7, 8})
+        broken.make_move(broken.pos(7, col), true);
+    EXPECT_GT(eval.evaluate_board(broken), 6000.0f);
+    EXPECT_LT(eval.evaluate_board(broken), 12000.0f);
+
+    Board edge;
+    for (int col = 0; col < 4; ++col)
+        edge.make_move(edge.pos(7, col), true);
+    EXPECT_GT(eval.evaluate_board(edge), 6000.0f);
+    EXPECT_LT(eval.evaluate_board(edge), 12000.0f);
+
+    edge.make_move(edge.pos(7, 4), false);
+    EXPECT_LT(eval.evaluate_board(edge), 1000.0f);
+}
+
+TEST_F(EvaluatorTest, EvaluationFindsEveryFiveCellWinningGap)
+{
+    g_config.board_size = 5;
+    Evaluator eval;
+    const std::array<std::array<int, 4>, 4> lines = {
+        {{{0, 0, 0, 1}}, {{0, 0, 1, 0}}, {{0, 0, 1, 1}}, {{4, 0, -1, 1}}}};
+    for (const auto& line : lines)
+    {
+        for (int gap = 0; gap < 5; ++gap)
+        {
+            for (bool is_black : {true, false})
+            {
+                Board board;
+                for (int i = 0; i < 5; ++i)
+                {
+                    if (i != gap)
+                        board.make_move(board.pos(line[0] + i * line[2], line[1] + i * line[3]),
+                                        is_black);
+                }
+                const int winning_move =
+                    board.pos(line[0] + gap * line[2], line[1] + gap * line[3]);
+                board.make_move(winning_move, is_black);
+                EXPECT_TRUE(board.wins_at(winning_move, is_black));
+                board.undo_move(winning_move);
+                const float relative_score =
+                    eval.evaluate_board(board) * (is_black ? 1.0f : -1.0f);
+                EXPECT_GT(relative_score, 6000.0f) << "gap=" << gap;
+                EXPECT_LT(relative_score, 12000.0f) << "gap=" << gap;
+            }
+        }
+    }
+}
+
+TEST_F(EvaluatorTest, EvaluationDeduplicatesWinningFieldsAcrossDirections)
+{
+    Evaluator eval;
+    Board crossing;
+    for (int offset : {-2, -1, 1, 2})
+    {
+        crossing.make_move(crossing.pos(7, 7 + offset), true);
+        crossing.make_move(crossing.pos(7 + offset, 7), true);
+    }
+
+    // Both broken fours win on the same square, so they are one immediate threat.
+    EXPECT_GT(eval.evaluate_board(crossing), 6000.0f);
+    EXPECT_LT(eval.evaluate_board(crossing), 15000.0f);
+
+    Board two_threats = crossing;
+    two_threats.make_move(two_threats.pos(3, 3), true);
+    two_threats.make_move(two_threats.pos(3, 4), true);
+    two_threats.make_move(two_threats.pos(3, 5), true);
+    two_threats.make_move(two_threats.pos(3, 6), true);
+    EXPECT_GT(eval.evaluate_board(two_threats), eval.evaluate_board(crossing) + 15000.0f);
+}
+
+TEST_F(EvaluatorTest, EvaluationRecognizesOpenSolidAndBrokenThrees)
+{
+    Evaluator eval;
+    for (const std::vector<int>& cols : {std::vector<int>{5, 6, 7},
+                                         std::vector<int>{5, 6, 8}})
+    {
+        Board open;
+        for (int col : cols)
+            open.make_move(open.pos(7, col), true);
+        open.make_move(open.pos(7, 10), false);
+        Board blocked = open;
+        blocked.undo_move(blocked.pos(7, 10));
+        blocked.make_move(blocked.pos(7, 4), false);
+
+        EXPECT_GT(eval.evaluate_board(open), eval.evaluate_board(blocked) + 300.0f);
+        EXPECT_LT(eval.evaluate_board(open), 6000.0f);
+    }
+}
+
+TEST_F(EvaluatorTest, PatternEvaluationPreservesRotationAndColorSymmetry)
+{
+    Evaluator eval;
+    for (int size : {5, 9, 15, 19})
+    {
+        g_config.board_size = size;
+        Board board;
+        board.make_move(board.pos(0, 0), true);
+        board.make_move(board.pos(0, 1), true);
+        board.make_move(board.pos(0, 3), true);
+        board.make_move(board.pos(0, 4), true);
+        board.make_move(board.pos(size - 1, 0), false);
+        board.make_move(board.pos(size - 2, 1), false);
+        board.make_move(board.pos(size - 3, 2), false);
+
+        Board rotated;
+        Board swapped;
+        for (int row = 0; row < size; ++row)
+        {
+            for (int col = 0; col < size; ++col)
+            {
+                const int pos = board.pos(row, col);
+                const int rotated_pos = rotated.pos(col, size - 1 - row);
+                if (board.black[pos])
+                    rotated.make_move(rotated_pos, true);
+                if (board.white[pos])
+                    rotated.make_move(rotated_pos, false);
+            }
+        }
+        swapped.black = board.white;
+        swapped.white = board.black;
+        EXPECT_FLOAT_EQ(eval.evaluate_board(board), eval.evaluate_board(rotated)) << size;
+        EXPECT_FLOAT_EQ(eval.evaluate_board(board), -eval.evaluate_board(swapped)) << size;
+    }
+}
+
+TEST_F(EvaluatorTest, EvaluateBoardStmUsesSideToMoveSign)
+{
+    Board black_advantage;
+    black_advantage.make_move(black_advantage.pos(7, 4), true);
+    black_advantage.make_move(black_advantage.pos(7, 5), true);
+    black_advantage.make_move(black_advantage.pos(7, 6), true);
+    black_advantage.make_move(black_advantage.pos(0, 0), false);
+
+    Evaluator eval;
+    EXPECT_GT(eval.evaluate_board_stm(black_advantage, true), 0.0f);
+    EXPECT_LT(eval.evaluate_board_stm(black_advantage, false), 0.0f);
+    EXPECT_FLOAT_EQ(eval.evaluate_board_stm(black_advantage, true),
+                    -eval.evaluate_board_stm(black_advantage, false));
+
+    Board white_advantage;
+    white_advantage.make_move(white_advantage.pos(7, 4), false);
+    white_advantage.make_move(white_advantage.pos(7, 5), false);
+    white_advantage.make_move(white_advantage.pos(7, 6), false);
+    white_advantage.make_move(white_advantage.pos(0, 0), true);
+    EXPECT_GT(eval.evaluate_board_stm(white_advantage, false), 0.0f);
+    EXPECT_LT(eval.evaluate_board_stm(white_advantage, true), 0.0f);
+}
+
+TEST_F(EvaluatorTest, EvaluateBoardStmIsSymmetricUnderColorSwap)
+{
+    Board board;
+    board.make_move(board.pos(6, 4), true);
+    board.make_move(board.pos(6, 5), true);
+    board.make_move(board.pos(7, 7), false);
+    board.make_move(board.pos(8, 8), false);
+
+    Board color_swapped;
+    color_swapped.black = board.white;
+    color_swapped.white = board.black;
+
+    Evaluator eval;
+    EXPECT_FLOAT_EQ(eval.evaluate_board_stm(color_swapped, true),
+                    eval.evaluate_board_stm(board, false));
+    EXPECT_FLOAT_EQ(eval.evaluate_board_stm(color_swapped, false),
+                    eval.evaluate_board_stm(board, true));
+}
+
+TEST_F(EvaluatorTest, GetValidMovesEmpty)
 {
     Board board;
     Evaluator eval;
@@ -185,7 +406,7 @@ TEST(EvaluatorTest, GetValidMovesEmpty)
     EXPECT_EQ(moves[0], 7 * 15 + 7);
 }
 
-TEST(EvaluatorTest, GetValidMovesNearStones)
+TEST_F(EvaluatorTest, GetValidMovesNearStones)
 {
     Board board;
     Evaluator eval;
@@ -205,7 +426,7 @@ TEST(EvaluatorTest, GetValidMovesNearStones)
     EXPECT_FALSE(center_in_moves);
 }
 
-TEST(EvaluatorTest, GetValidMovesNoFarPositions)
+TEST_F(EvaluatorTest, GetValidMovesNoFarPositions)
 {
     Board board;
     Evaluator eval;
@@ -224,7 +445,54 @@ TEST(EvaluatorTest, GetValidMovesNoFarPositions)
     EXPECT_FALSE(far_in_moves);
 }
 
-TEST(EvaluatorTest, AnalyzeLineDiagonalDownRight)
+TEST_F(EvaluatorTest, GetValidMovesForMultipleStonesAreUniqueLegalAndNear)
+{
+    Board board;
+    const std::vector<int> stones = {
+        board.pos(0, 0), board.pos(7, 7), board.pos(8, 8)};
+    board.make_move(stones[0], true);
+    board.make_move(stones[1], false);
+    board.make_move(stones[2], true);
+
+    Evaluator eval;
+    const std::vector<int> moves = eval.get_valid_moves(board);
+    const std::set<int> unique_moves(moves.begin(), moves.end());
+
+    EXPECT_EQ(unique_moves.size(), moves.size());
+    EXPECT_TRUE(std::is_sorted(moves.begin(), moves.end()));
+    ASSERT_FALSE(moves.empty());
+
+    std::set<int> expected;
+    for (int row = 0; row < board.size(); ++row)
+    {
+        for (int col = 0; col < board.size(); ++col)
+        {
+            const int position = board.pos(row, col);
+            if (board.test_pos(position))
+                continue;
+
+            for (int stone : stones)
+            {
+                if (std::abs(row - board.row(stone)) <= 2 &&
+                    std::abs(col - board.col(stone)) <= 2)
+                {
+                    expected.insert(position);
+                    break;
+                }
+            }
+        }
+    }
+    EXPECT_EQ(unique_moves, expected);
+
+    for (int move : moves)
+    {
+        EXPECT_GE(move, 0);
+        EXPECT_LT(move, board.squares());
+        EXPECT_FALSE(board.test_pos(move));
+    }
+}
+
+TEST_F(EvaluatorTest, AnalyzeLineDiagonalDownRight)
 {
     Board board;
     Evaluator eval;
@@ -239,7 +507,7 @@ TEST(EvaluatorTest, AnalyzeLineDiagonalDownRight)
     EXPECT_EQ(info.open_ends, 2);
 }
 
-TEST(EvaluatorTest, AnalyzeLineDiagonalUpRight)
+TEST_F(EvaluatorTest, AnalyzeLineDiagonalUpRight)
 {
     Board board;
     Evaluator eval;
@@ -254,7 +522,7 @@ TEST(EvaluatorTest, AnalyzeLineDiagonalUpRight)
     EXPECT_EQ(info.open_ends, 2);
 }
 
-TEST(EvaluatorTest, ScoreWindowDiagonal)
+TEST_F(EvaluatorTest, ScoreWindowDiagonal)
 {
     Evaluator eval;
     Board board;
@@ -269,7 +537,7 @@ TEST(EvaluatorTest, ScoreWindowDiagonal)
     EXPECT_EQ(eval.score_window(board, base, 1, 1, true), 120);
 }
 
-TEST(EvaluatorTest, ScoreWindowTwoPieces)
+TEST_F(EvaluatorTest, ScoreWindowTwoPieces)
 {
     Evaluator eval;
     Board board;
@@ -281,7 +549,7 @@ TEST(EvaluatorTest, ScoreWindowTwoPieces)
     EXPECT_GT(eval.score_window(board, base, 1, 0, true), 0);
 }
 
-TEST(EvaluatorTest, ScoreWindowSinglePiece)
+TEST_F(EvaluatorTest, ScoreWindowSinglePiece)
 {
     Evaluator eval;
     Board board;
@@ -293,7 +561,7 @@ TEST(EvaluatorTest, ScoreWindowSinglePiece)
 }
 
 // Test cases for the move_priority function
-TEST(EvaluatorTest, MovePriorityWinningMoveHighest)
+TEST_F(EvaluatorTest, MovePriorityWinningMoveHighest)
 {
     Evaluator eval;
     Board board;
@@ -313,7 +581,7 @@ TEST(EvaluatorTest, MovePriorityWinningMoveHighest)
     EXPECT_GT(eval.move_priority(board, win_move, true), eval.move_priority(board, far_move, true));
 }
 
-TEST(EvaluatorTest, MovePriorityBlockingOpponentThreat)
+TEST_F(EvaluatorTest, MovePriorityBlockingOpponentThreat)
 {
     Evaluator eval;
     Board board;
@@ -333,7 +601,7 @@ TEST(EvaluatorTest, MovePriorityBlockingOpponentThreat)
               eval.move_priority(board, far_move, true));
 }
 
-TEST(EvaluatorTest, MovePriorityCenterOverEdge)
+TEST_F(EvaluatorTest, MovePriorityCenterOverEdge)
 {
     Evaluator eval;
     Board board;
@@ -345,7 +613,7 @@ TEST(EvaluatorTest, MovePriorityCenterOverEdge)
 }
 
 // Test cases for the is_line_dead function
-TEST(EvaluatorTest, IsLineDeadBothEndsBlocked)
+TEST_F(EvaluatorTest, IsLineDeadBothEndsBlocked)
 {
     Evaluator eval;
     Board board;
@@ -363,7 +631,7 @@ TEST(EvaluatorTest, IsLineDeadBothEndsBlocked)
     EXPECT_TRUE(eval.is_line_dead(board, base, 1, 0, 3, true));
 }
 
-TEST(EvaluatorTest, IsLineDeadOneEndOpen)
+TEST_F(EvaluatorTest, IsLineDeadOneEndOpen)
 {
     Evaluator eval;
     Board board;
@@ -380,7 +648,7 @@ TEST(EvaluatorTest, IsLineDeadOneEndOpen)
     EXPECT_FALSE(eval.is_line_dead(board, base, 1, 0, 3, true));
 }
 
-TEST(EvaluatorTest, IsLineDeadBothEndsOpen)
+TEST_F(EvaluatorTest, IsLineDeadBothEndsOpen)
 {
     Evaluator eval;
     Board board;
@@ -395,7 +663,7 @@ TEST(EvaluatorTest, IsLineDeadBothEndsOpen)
     EXPECT_FALSE(eval.is_line_dead(board, base, 1, 0, 3, true));
 }
 
-TEST(EvaluatorTest, IsLineDeadBlockedByEdge)
+TEST_F(EvaluatorTest, IsLineDeadBlockedByEdge)
 {
     Evaluator eval;
     Board board;
@@ -413,7 +681,7 @@ TEST(EvaluatorTest, IsLineDeadBlockedByEdge)
     EXPECT_TRUE(eval.is_line_dead(board, base, 1, 0, 3, true));
 }
 
-TEST(EvaluatorTest, IsLineDeadVerticalBlocked)
+TEST_F(EvaluatorTest, IsLineDeadVerticalBlocked)
 {
     Evaluator eval;
     Board board;
@@ -433,7 +701,7 @@ TEST(EvaluatorTest, IsLineDeadVerticalBlocked)
 }
 
 // Test cases for the score_window function
-TEST(EvaluatorTest, ScoreWindowEmptyWindow)
+TEST_F(EvaluatorTest, ScoreWindowEmptyWindow)
 {
     Evaluator eval;
     Board board;
@@ -444,7 +712,7 @@ TEST(EvaluatorTest, ScoreWindowEmptyWindow)
     EXPECT_EQ(eval.score_window(board, base, 1, 0, true), 0);
 }
 
-TEST(EvaluatorTest, ScoreWindowBlockedByOpponent)
+TEST_F(EvaluatorTest, ScoreWindowBlockedByOpponent)
 {
     Evaluator eval;
     Board board;
@@ -459,7 +727,7 @@ TEST(EvaluatorTest, ScoreWindowBlockedByOpponent)
     EXPECT_EQ(eval.score_window(board, base, 1, 0, true), 0);
 }
 
-TEST(EvaluatorTest, ScoreWindowBrokenFour)
+TEST_F(EvaluatorTest, ScoreWindowBrokenFour)
 {
     Evaluator eval;
     Board board;
@@ -477,7 +745,7 @@ TEST(EvaluatorTest, ScoreWindowBrokenFour)
     EXPECT_EQ(eval.score_window(board, base, 1, 0, true), 1200);
 }
 
-TEST(EvaluatorTest, ScoreWindowSolidFive)
+TEST_F(EvaluatorTest, ScoreWindowSolidFive)
 {
     Evaluator eval;
     Board board;
@@ -493,7 +761,7 @@ TEST(EvaluatorTest, ScoreWindowSolidFive)
     EXPECT_EQ(eval.score_window(board, base, 1, 0, true), 100000);
 }
 
-TEST(EvaluatorTest, ScoreWindowRunsOffBoard)
+TEST_F(EvaluatorTest, ScoreWindowRunsOffBoard)
 {
     Evaluator eval;
     Board board;
@@ -508,7 +776,7 @@ TEST(EvaluatorTest, ScoreWindowRunsOffBoard)
     EXPECT_EQ(eval.score_window(board, base, 1, 0, true), 0);
 }
 
-TEST(EvaluatorTest, ScoreWindowWhitePieces)
+TEST_F(EvaluatorTest, ScoreWindowWhitePieces)
 {
     Evaluator eval;
     Board board;

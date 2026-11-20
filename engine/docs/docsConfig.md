@@ -26,7 +26,7 @@ Supported protocol commands can update selected settings at runtime.
 ## 2. Fields and Defaults
 | Field | C++ type | Default | Purpose |
 | --- | --- | --- | --- |
-| `version` | `std::string` | `"0.0.7"` | Engine version returned by `ABOUT` |
+| `version` | `std::string` | `MOKU_VERSION` (`0.1.0`; fallback `"unknown"`) | Engine version returned by `ABOUT` |
 | `board_size` | `int` | `15` | Side length of the square board |
 | `max_depth` | `int` | `12` | Initial maximum search depth for protocol engines |
 | `time_limit_ms` | `int` | `20000` | Per-move time setting in milliseconds |
@@ -37,6 +37,8 @@ Supported protocol commands can update selected settings at runtime.
 | `rule` | `int` | `0` | Stored rule bitmask |
 | `folder` | `std::string` | Empty string | Stored directory for persistent data |
 | `debug_output` | `bool` | `false` | Enables conditional search and protocol diagnostics |
+| `metrics_logging_interval` | `int` | `10` | Minimum progress-metric interval in milliseconds |
+| `max_nodes` | `int` | `0` | Recursive minimax node limit; zero disables it |
 | `cores` | `unsigned int` | Hardware concurrency, or `1` if unavailable | Thread count requested by the Lazy SMP search |
 
 Some fields only store information received from the manager. Their presence does
@@ -56,6 +58,10 @@ Use `START size` to change the board size through the protocol. The handler upda
 `g_config.board_size` and creates a new empty board. Do not change this field directly
 while a position is in use: existing bit positions would be interpreted using the
 new dimensions.
+Each protocol agent is constructed before `START` at size 15, but its transposition
+table initializes keys for the full 20x20 storage. Both handlers clear cached entries
+when `START` initializes a new board so results from another geometry are not reused.
+Programmatic callers that change dimensions on a live agent must also clear its TT.
 
 ### squares()
 Returns the number of squares implied by the configured side length:
@@ -118,7 +124,7 @@ configuration while worker threads are running.
 
 ### max_memory
 `INFO max_memory N` in the extended engine immediately bounds its agent's TT
-entry storage and configures subsequent benchmark agents. Zero restores the
+entry storage. Zero restores the
 default `2^23` slots; positive budgets select the largest fitting power-of-two
 capacity, at most `2^23` slots, and must fit at least one `TTEntry`.
 Changing capacity clears TT entries without changing the board.
@@ -127,8 +133,11 @@ The setting bounds entry-vector storage only, not total or peak process memory.
 Invalid values and allocation failures retain the previous configuration and
 table and produce stderr diagnostics without stdout output. Assigning
 `g_config.max_memory` alone does not resize an existing agent. Standard Gomocup
-handling stores the value without enforcing it. See
-[INFO max_memory](docsExtendedProtocol.md#info-max_memory) for the complete contract.
+handling stores the value without enforcing it. `INFO max_nodes` is supported only
+by the extended protocol; it sets the recursive node limit read at search start.
+Zero disables the limit, root candidate generation is excluded, and SMP workers
+share the limit. See [INFO max_memory](docsExtendedProtocol.md#info-max_memory)
+for the complete memory contract.
 
 ## 5. Stored Gomocup Information
 The following settings are accepted by both protocol handlers but are not
@@ -164,12 +173,13 @@ Storing the path does not itself create a directory or write persistent files.
 Used by `ABOUT` to produce:
 
 ```text
-name="moku", version="0.0.7"
+name="moku", version="0.1.0"
 ```
 
-This value is independent of the version declared in
-[CMakeLists.txt](../moku/CMakeLists.txt). Do not assume that the two versions
-are synchronized.
+The root `VERSION` file supplies `MOKU_VERSION`, which CMake publishes to
+`moku_core` as a compile definition. `config.hpp` uses that value and falls back
+to `"unknown"` when built outside the project configuration. The current root
+version is `0.1.0`.
 
 ### debug_output
 Enables conditional diagnostics in search code and protocol move handling.
@@ -184,10 +194,10 @@ command is listed by `HELP` and registered in `process_command()`. See the
 
 This is not a universal logging switch: for example, a valid `INFO depth`
 command writes its depth-change message to stderr regardless of this flag.
-The benchmark implementation also explicitly sets `debug_output` to `false`.
 
 ## 7. Runtime Configuration Example
-Send these lines to either protocol executable through stdin:
+Send these lines to `extended_moku` through stdin. `INFO max_nodes` is an extended
+protocol setting and is not part of this sequence for `gomocup_moku`:
 
 ```text
 START 15
@@ -196,11 +206,14 @@ INFO depth 8
 INFO timeout_match 300000
 INFO time_left 290000
 INFO max_memory 83886080
+INFO max_nodes 100000
 ```
 
 `START` responds with `OK`; the `INFO` commands produce no stdout response.
 The active search depth becomes 8, and the derived search budget is 9500 ms.
-The total game time, remaining time, and memory values are stored but not enforced.
+The total game time and remaining time are stored but not enforced. The extended
+protocol applies the memory and node settings as described above; standard Gomocup
+handling treats them as metadata.
 
 `RESTART` clears the board without resetting the global configuration. `START`
 updates the board size and clears the board, but does not restore the other fields
@@ -220,4 +233,3 @@ For the complete command reference, see the
   matching configuration handling for the extended executable.
 - [MinimaxAgent](../moku/search/minimax.hpp): agent-local search depth and setter.
 - [Search implementation](../moku/search/minimax.cpp): timed search and Lazy SMP.
-- [Benchmark implementation](../moku/benchmark/benchmark.cpp): benchmark diagnostic settings.

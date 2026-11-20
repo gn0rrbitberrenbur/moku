@@ -107,7 +107,7 @@ private:
     TranspositionTable tt;
 
     float minimax(Board& board, int depth, float alpha, float beta, bool is_maximizing,
-                  uint64_t hash, bool exact_score = false);
+                  uint64_t hash, int ply, bool exact_score = false);
 
     float last_root_score = 0.0f;
     std::vector<RootCandidate> last_root_candidates;

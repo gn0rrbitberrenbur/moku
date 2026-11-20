@@ -1,9 +1,7 @@
-#include "benchmark/benchmark.hpp"
 #include "config.hpp"
 #include "engine/extended_protocol/extended_protocol.hpp"
 
 #include <gtest/gtest.h>
-
 #include <iostream>
 #include <sstream>
 #include <string>
@@ -137,7 +135,7 @@ TEST_F(ExtendedProtocolTest, InfoMaxMemoryAppliesToAllSearchPathsAndMetrics)
     {
         diagnostics.str("");
         g_config.cores = path == 3 ? 2 : 1;
-        const int move = path == 0 ? engine.search_fixed_depth(false)
+        const int move = path == 0   ? engine.search_fixed_depth(false)
                          : path == 1 ? engine.search_timed(false, 60000)
                                      : engine.search(false, 60000);
         EXPECT_GE(move, 0);
@@ -150,19 +148,6 @@ TEST_F(ExtendedProtocolTest, InfoMaxMemoryAppliesToAllSearchPathsAndMetrics)
         EXPECT_NE(output.find("\"tt_allocated_bytes\":" + std::to_string(sizeof(TTEntry)) + ","),
                   std::string::npos);
     }
-}
-
-TEST_F(ExtendedProtocolTest, BenchmarkPositionUsesExplicitMemoryBudget)
-{
-    g_config.debug_output = true;
-    g_config.max_nodes = 7;
-    const BenchResult result =
-        run_position("limited", {{"C3", true}}, false, 8, 0, 5, sizeof(TTEntry));
-    EXPECT_GE(result.best_move, 0);
-    EXPECT_NE(diagnostics.str().find("\"tt_capacity_entries\":1,"), std::string::npos);
-    EXPECT_NE(diagnostics.str().find("\"tt_allocated_bytes\":" +
-                                    std::to_string(sizeof(TTEntry)) + ","),
-              std::string::npos);
 }
 
 TEST_F(ExtendedProtocolTest, HelpDescribesMemoryLimit)
@@ -185,8 +170,7 @@ TEST_F(ExtendedProtocolTest, MetricsCommandTogglesOutputAndValidatesInterval)
 
     EXPECT_EQ(engine.execute("METRICS 0"), "ERROR METRICS expects a positive interval in ms\n");
     EXPECT_FALSE(g_config.debug_output);
-    EXPECT_EQ(engine.execute("METRICS 10 20"),
-              "ERROR METRICS expects at most one argument\n");
+    EXPECT_EQ(engine.execute("METRICS 10 20"), "ERROR METRICS expects at most one argument\n");
     EXPECT_FALSE(g_config.debug_output);
     EXPECT_NE(engine.execute("HELP").find("METRICS [interval_ms]"), std::string::npos);
 }

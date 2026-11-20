@@ -41,7 +41,7 @@ The direction in this table is **manager to engine**.
 
 | Command | Purpose | Expected response | Status in moku |
 | --- | --- | --- | --- |
-| `START size` | Initialize an empty square board | `OK` or `ERROR ...` | Implemented; see the board size warning below |
+| `START size` | Initialize an empty square board | `OK` or `ERROR ...` | Implemented for sizes 5 through 20; see initialization notes below |
 | `BEGIN` | Ask the engine to open the game | `X,Y` | Implemented |
 | `TURN X,Y` | Report the opponent's move and request an engine move | `X,Y` or an error | Implemented |
 | `BOARD` ... `DONE` | Load a complete position and request a move | `X,Y` or an error | Implemented with limitations |
@@ -69,8 +69,11 @@ Engine:  OK
 ```
 
 **moku:** If no readable size is provided, the current default is 15. The handler
-accepts values from 5 through 19. The reference requires support for size 20, so
-the current size limit does not satisfy the protocol.
+accepts values from 5 through 20, including the specification's required size 20.
+The board storage and TT keys support 20x20. The protocol agent is constructed at
+the default size 15, but `START` clears its cached entries when it initializes a board;
+the full key arrays are initialized at construction. The protocol test suite checks
+a search after `START 20`.
 
 ### BEGIN
 Requests the first move on an empty board. The engine records its move and
@@ -130,10 +133,10 @@ The engine then responds with a move in `X,Y` format. According to the reference
 the manager sends `RESTART` first if a game is already in progress.
 
 **moku:** The existing board is discarded when `BOARD` is received. Only field
-values `1` and `2` are applied; `3` is not implemented. Black and white are
-assigned based on stone counts, which is not correct for every combination
-of engine color and position. In particular, positions in which the opponent
-has one more stone should not be considered reliably supported.
+values `1` and `2` are applied; `3` is not implemented. The engine uses stone
+counts to infer the colors: equal counts put the engine on move as Black, and
+one extra opponent stone puts it on move as White. Both cases are covered by
+the [binary protocol tests](docsTests.md#4-protocol-test-harness).
 Incomplete or invalid blocks are not comprehensively validated.
 
 ## 4. Settings with INFO
@@ -198,11 +201,11 @@ Responds with one line of comma-separated entries in `key="value"` format.
 moku currently responds with:
 
 ```text
-name="moku", version="0.0.7"
+name="moku", version="0.1.0"
 ```
 
-The version comes from
-[GameConfig](../moku/config.hpp), not from the CMake project version.
+The version comes from the root `VERSION` file through the `MOKU_VERSION` compile
+definition; the current value is `0.1.0`.
 
 ### RESTART
 Clears the board without changing its size and responds with `OK`.
@@ -263,7 +266,7 @@ Engine:  OK
 Manager: INFO timeout_turn 10000
 Manager: INFO depth 8
 Manager: ABOUT
-Engine:  name="moku", version="0.0.7"
+Engine:  name="moku", version="0.1.0"
 Manager: BEGIN
 Engine:  7,7
 Manager: TAKEBACK 7,7
@@ -290,14 +293,14 @@ search depth, and time budget.
   that the engine needs further input before responding: with synchronous
   engines, this can cause both sides to wait for each other.
 - `extended_moku` additionally supports `DISPLAY` or `D`, `HELP`, and
-  `BENCHMARK depth time_limit_ms`. These debug commands are **not part of the
+  `METRICS [interval_ms]`. These debug commands are **not part of the
   Gomocup protocol**. Use `gomocup_moku` for tournament communication.
 
 ## 9. Implementation Locations
 - [Gomocup handler](../moku/engine/gomocup_protocol/gomocup_engine.cpp):
   command processing and protocol responses.
 - [Extended handler](../moku/engine/extended_protocol/extended_protocol.cpp):
-  additional debug and benchmark commands.
+  additional debug commands.
 - [Configuration](../moku/config.hpp): defaults and `INFO` settings.
 - [Board representation](../moku/game/board.hpp): coordinates and maximum board capacity.
-- [Protocol tests](../moku/tests/gomocup_protocol_test.cpp): tests for the Gomocup handler.
+- [Protocol tests](../moku/tests/protocol_tests/gomocup_protocol_test.cpp): tests for the Gomocup handler.

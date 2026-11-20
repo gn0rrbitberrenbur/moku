@@ -18,35 +18,38 @@ move-ordering priorities. It is a handcrafted evaluator.
 
 Direction arguments use `dx` for columns and `dy` for rows. Evaluation scans
 horizontal, vertical, and both diagonal orientations. `LineInfo` stores
-`count` and `open_ends`; the private merged scan returns `LineEval` with
-`window_score`, `consec`, and `open_ends`.
+`count` and `open_ends`. The public `LineEval` type is retained for compatibility.
 
 ## 2. Position Evaluation
-The main evaluator visits occupied squares and adds signed center-proximity
-scores. For each direction, it skips a square if the preceding square belongs
-to the same color, so solid runs are evaluated from their starts.
-
-Its merged line scan computes:
-
-1. A five-cell window score that allows internal gaps.
-2. The length of the leading consecutive run.
-3. The number of open boundaries around that run.
-
-A window contributes zero if it extends beyond the board or contains an
-opponent stone. Otherwise, the number of own stones selects its score:
-
-| Own stones | 0 | 1 | 2 | 3 | 4 | 5 |
-| --- | --- | --- | --- | --- | --- | --- |
-| Window score | 0 | 1 | 10 | 120 | 1200 | 100000 |
-
-Runs of at least four with an open end add a signed 30000 bonus. Runs of at
-least three with an open end, excluding those already counted as fours,
-contribute a signed 50 bonus. The position contribution is
+The evaluator adds signed center-proximity scores and examines every in-board
+five-cell window along each line. Windows containing both colors contribute no
+pattern for either color. The resulting score is black's feature total minus
+white's, plus the signed position contribution
 `max(0, board_size - ManhattanDistanceToCenter)`.
 
-These are heuristic units, not probabilities or centipawns. The main evaluation
-does not simply sum the public legacy `score_pattern()` table, and it is not
-a complete enumeration of all five-cell windows.
+| Feature | Score per color |
+| --- | ---: |
+| Unblocked window with one / two stones | 1 / 10 |
+| Distinct three-stone pattern | 120 |
+| Distinct three that can make `.XXXX.` in one move | 500 instead of 120 |
+| Distinct immediate winning square | 6000 |
+| Two or more distinct immediate winning squares | Additional 10000 |
+| At least one completed five-cell line | 50000 |
+
+Overlapping windows with the same three stones on the same line count once.
+The open-three definition includes broken threes. Each winning square is counted
+once per color across all windows and directions: an open four has two winning
+squares; a blocked or broken four can have one. A blocked pattern with no
+unblocked five-cell window does not produce a winning-square contribution.
+The extra multiple-winning-square bonus is awarded once per color. One- and
+two-stone windows are intentionally counted individually.
+
+These are heuristic units, not probabilities or centipawns. The weights do not
+prove that a threat is forced and are not calibrated by this module. The public
+`score_window()` and legacy `score_pattern()` keep their separate lookup tables
+and are not the main evaluation formula. `evaluate_board()` clamps its final
+score to `[-50000, +50000]`; terminal win scores belong to search and are kept
+outside this range.
 
 ## 3. Candidate Generation and Ordering
 On an empty board, `get_valid_moves()` returns only the center index.
@@ -97,4 +100,4 @@ positions through this interface and detects move wins separately.
 - [evaluation.hpp](../moku/eval/evaluation.hpp): public APIs and line-result types.
 - [evaluation.cpp](../moku/eval/evaluation.cpp): scoring tables, scans, and candidates.
 - [Search reference](docsSearch.md): consumers of scores and move priorities.
-- [Core tests](../moku/tests/tests.cpp): `EvaluatorTest` suite.
+- [Core tests](../moku/tests/engine_unit_tests/tests_evaluator.cpp): `EvaluatorTest` suite.

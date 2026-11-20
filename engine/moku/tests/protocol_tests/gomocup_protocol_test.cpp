@@ -379,13 +379,6 @@ TEST_F(GomocupProtocolTest, BOARD_RenjuForbiddenFieldThreeIsNotPlayed)
  * evaluate      - coordinates X,Y representing current position of the mouse cursor
  * folder        - folder for persistent files
  */
-TEST_F(GomocupProtocolTest, INFO_InfoDoesNotWriteToStandardOutput)
-{
-    ProtocolEngine engine;
-
-    EXPECT_TRUE(engine.execute("INFO timeout_turn 4000").empty());
-}
-
 TEST_F(GomocupProtocolTest, INFO_DocumentedAndUnknownInfoDoesNotWriteToStandardOutput)
 {
     ProtocolEngine engine;

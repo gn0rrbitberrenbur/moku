@@ -11,7 +11,7 @@ It does not manage turn order, validate complete games, or enforce rule variants
 | `black` | `std::bitset<MAX_SQUARES>` | Squares occupied by black |
 | `white` | `std::bitset<MAX_SQUARES>` | Squares occupied by white |
 
-`MAX_SIZE` is 19 and `MAX_SQUARES` is 361. A newly constructed board has no stones.
+`MAX_SIZE` is 20 and `MAX_SQUARES` is 400. A newly constructed board has no stones.
 The active dimensions are read from `g_config.board_size`; there is no per-board
 size or stored side to move.
 
@@ -86,7 +86,8 @@ creates a board copy per worker so that workers do not mutate the same position.
 at 1, `X` for black, `O` for white, and `.` for empty squares. Do not call it
 in a strict Gomocup response path: the raw grid is not a standard protocol reply.
 
-Use board sizes 5 through 19. Changing the global size reinterprets all existing
+The Gomocup `START` handler accepts board sizes 5 through 20. The NNUE generator
+restricts its own configuration to 5 through 19. Changing the global size reinterprets all existing
 boards, so do not resize during an active search or while retaining old positions.
 The board has no move history, winner identity field, or explicit draw state.
 
@@ -94,4 +95,4 @@ The board has no move history, winner identity field, or explicit draw state.
 - [board.hpp](../moku/game/board.hpp): storage, constants, and public interface.
 - [board.cpp](../moku/game/board.cpp): mutation, display, and win detection.
 - [Configuration reference](docsConfig.md): global dimensions.
-- [Core tests](../moku/tests/tests.cpp): `BoardTest` suite.
+- [Core tests](../moku/tests/engine_unit_tests/tests_board.cpp): `BoardTest` suite.

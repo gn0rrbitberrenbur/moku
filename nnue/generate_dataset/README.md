@@ -8,7 +8,8 @@ experiments. Training and learned-model inference are separate components.
 
 Configure from the repository root with CMake >= 3.15 and a C++17 compiler.
 GoogleTest is required only when tests are enabled; the engine core is local.
-The NumPy reader and quality analyzer require NumPy.
+The NumPy reader and quality analyzer require NumPy. The test commands below use
+CTest's `--test-dir` option and require CMake/CTest >= 3.20.
 
 ```powershell
 cmake --build build --config Release --target nnue_gen nnue_tests

@@ -58,10 +58,13 @@ to stderr. Invalid `TURN` syntax, out-of-range coordinates, occupied squares,
 and missing search moves have explicit error responses. Unknown commands
 return `UNKNOWN` without ending the loop.
 
-Validation is not uniform: `BOARD` ignores some malformed data, `TAKEBACK`
-does not fully check bounds, and `START 20` exceeds fixed board capacity.
-The agent is not reconstructed when `START` changes size, which matters for
-table keys initialized at construction.
+Validation is not uniform: `BOARD` ignores some malformed data and `TAKEBACK`
+does not fully check bounds. `START` accepts sizes 5 through 20, but the agent
+is not reconstructed when the size changes. Its transposition table initializes
+keys for all 400 board positions, and `START` clears cached results when it resets
+the board, so supported sizes 5 through 20 can be searched safely. Programmatic
+callers that change dimensions on a live agent must clear its TT to prevent reuse
+of results from another geometry.
 
 For exact command syntax and compatibility warnings, see
 [the Gomocup protocol reference](docsGomocupProtocol.md). Extended commands

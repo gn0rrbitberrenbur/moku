@@ -1,46 +1,41 @@
 # Build and test scripts
-The project provides separate convenience scripts for each platform. These scripts wrap the underlying CMake configure/build/test commands and are intended to make local development easier.
 
-## Linux (.sh)
-### All targets
-- `bash scripts/build.sh` - Configures the project and builds the full default configuration in the build/ directory
+Run the scripts from the repository root. PowerShell helpers use `build/` and Bash
+helpers use the same path. Each helper configures its own option set, so use a
+separate build directory when you need to preserve another configuration.
 
-### Engine targets
-- `bash scripts/build_core.sh` - Builds only the core engine library
-- `bash scripts/build_extended_moku.sh` - Builds the extended protocol executable
-- `bash scripts/build_gomocup_moku.sh` - Builds the Gomocup protocol executable
-- `bash scripts/build_nnue_gen.sh` - Builds the NNUE dataset generator
-- `bash scripts/build_wasm.sh` - Builds the Webassembly target
+## Full builds
 
-### Test targets
-- `bash scripts/build_moku_tests.sh` - Builds the core engine test target
-- `bash scripts/build_gomocup_protocol_tests.sh` - Builds the Gomocup protocol test target
-- `bash scripts/build_nnue_tests.sh` - Builds the NNUE-related tests
+- `scripts/build/build.ps1` and `scripts/build/build.sh` configure and build the native engine,
+	tests, and NNUE generator, then invoke the WebAssembly build. Activate Emscripten
+	before running either script.
+- `scripts/build/build_wasm.ps1` and `scripts/build/build_wasm.sh` configure `build/wasm` and
+	build only `extended_moku_wasm`; they also require an active Emscripten SDK.
 
-### Run tests
-- `bash scripts/run_all_tests.sh` - Runs all configured tests via ctest
-- `bash scripts/run_engine_tests.sh` - Runs the main engine test suite
-- `bash scripts/run_gomocup_protocol_tests.sh` - Runs the Gomocup protocol tests
-- `bash scripts/run_nnue_tests.sh` - Runs the NNUE test suite
+For native-only builds, use the direct CMake commands in
+[the engine build reference](../engine/docs/docsBuild.md).
 
-## Windows (.ps1)
-### All targets
-- `./scripts/build.ps1` - Configures and builds the full project
+## Component builds
 
-### Engine targets
-- `./scripts/build_core.ps1` - Builds only the core engine library
-- `./scripts/build_extended_moku.ps1` - Builds the extended protocol executable
-- `./scripts/build_gomocup_moku.ps1` - Builds the Gomocup protocol executable
-- `./scripts/build_nnue_gen.ps1` - Builds the NNUE dataset generator
-- `./scripts/build_wasm.ps1` - Builds the Webassembly target
+The paired `./build/build_*.ps1` and `./build/build_*.sh` helpers configure or build these targets:
 
-### Test targets
-- `./scripts/build_moku_tests.ps1` - Builds the core engine test target
-- `./scripts/build_gomocup_protocol_tests.ps1` - Builds the Gomocup protocol test target
-- `./scripts/build_nnue_tests.ps1` - Builds the NNUE-related tests
+- `./build/build_extended_moku`: `extended_moku`.
+- `./build/build_gomocup_moku`: `gomocup_moku`.
+- `./build/build_nnue_gen`: `nnue_gen`.
+- `./build/build_engine_unit_tests`: `engine_unit_tests`.
+- `./build/build_gomocup_protocol_tests`: `gomocup_protocol_tests`.
 
-### Run tests
-- `./scripts/run_all_tests.ps1` - Runs all configured tests via ctest
-- `./scripts/run_engine_tests.ps1` - Runs the main engine test suite
-- `./scripts/run_gomocup_protocol_tests.ps1` - Runs the Gomocup protocol tests
-- `./scripts/run_nnue_tests.ps1` - Runs the NNUE test suite
+The `./build/build_core` helper predates the current CMake target graph and requests `_core`;
+the active shared-library target is `moku_core` (alias `moku::core`). Prefer direct
+CMake for that target.
+
+## Test runners
+
+- `./run/run_all_tests.ps1` and `./run/run_all_tests.sh` run every CTest case discovered in `build/`.
+- The selective `./run/run_engine_unit_tests`, `./run/run_gomocup_protocol_tests` scripts filter CTest names using 	executable names or `tests`.
+	CMake currently registers GoogleTest cases by suite and case, so these filters do
+	not match the discovered names. Use `ctest -N` and the suite filters in
+	[docsTests.md](../engine/docs/docsTests.md) instead.
+
+CTest runner scripts operate on an existing `build/` directory; build the relevant
+targets first. CTest's `--test-dir` option requires CMake 3.20 or newer.

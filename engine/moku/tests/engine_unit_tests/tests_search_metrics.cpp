@@ -2,6 +2,7 @@
 #include "engine/gomocup_protocol/gomocup_engine.hpp"
 #include "eval/evaluation.hpp"
 #include "game/board.hpp"
+#include "score.hpp"
 #include "tt/transposition_table.hpp"
 
 #include <algorithm>
@@ -124,10 +125,88 @@ TEST_F(SearchMetricsTest, TimedSerialScoresSingleRootCandidate)
     EXPECT_EQ(agent.get_best_move_timed(board, true, 60000), winning_move);
     ASSERT_EQ(agent.get_last_root_candidates().size(), 1u);
     EXPECT_EQ(agent.get_last_root_candidates()[0].move, winning_move);
-    EXPECT_GT(agent.get_last_root_candidates()[0].score, 90000.0f);
-    EXPECT_GT(agent.get_last_root_score(), 90000.0f);
+    EXPECT_GT(agent.get_last_root_candidates()[0].score, moku::score::MATE_THRESHOLD);
+    EXPECT_GT(agent.get_last_root_score(), moku::score::MATE_THRESHOLD);
     EXPECT_EQ(board.black, black);
     EXPECT_EQ(board.white, white);
+}
+
+TEST_F(SearchMetricsTest, FindsDeterministicImmediateWin)
+{
+    Board board;
+    for (int col = 0; col < 4; ++col)
+        board.make_move(board.pos(2, col), true);
+
+    MinimaxAgent agent(2);
+    EXPECT_EQ(agent.get_best_move(board, true), board.pos(2, 4));
+    EXPECT_FLOAT_EQ(agent.get_last_root_score(), moku::score::terminal(true, 1));
+    EXPECT_GT(agent.get_last_root_score(), moku::score::MAX_HEURISTIC_SCORE);
+}
+
+TEST_F(SearchMetricsTest, BlocksDeterministicImmediateOpponentWin)
+{
+    Board board;
+    for (int col = 0; col < 4; ++col)
+        board.make_move(board.pos(2, col), false);
+
+    MinimaxAgent agent(2);
+    EXPECT_EQ(agent.get_best_move(board, true), board.pos(2, 4));
+}
+
+TEST_F(SearchMetricsTest, DepthOneBlocksBrokenFourForBothColors)
+{
+    for (bool is_black : {true, false})
+    {
+        Board board;
+        for (int col : {0, 1, 3, 4})
+            board.make_move(board.pos(2, col), !is_black);
+        const auto black = board.black;
+        const auto white = board.white;
+        MinimaxAgent agent(1, 4096);
+
+        EXPECT_EQ(agent.get_best_move_timed(board, is_black, 60000), board.pos(2, 2));
+        EXPECT_EQ(board.black, black);
+        EXPECT_EQ(board.white, white);
+    }
+}
+
+TEST_F(SearchMetricsTest, NodeLimitAbortReturnsLegalMoveAndRestoresBoard)
+{
+    Board board;
+    board.make_move(board.pos(2, 2), false);
+    const auto black_before = board.black;
+    const auto white_before = board.white;
+    Evaluator evaluator;
+    const std::vector<int> legal_moves = evaluator.get_valid_moves(board);
+    g_config.max_nodes = 1;
+    MinimaxAgent agent(20);
+
+    const int move = agent.get_best_move_timed(board, true, 60000);
+
+    EXPECT_NE(std::find(legal_moves.begin(), legal_moves.end(), move), legal_moves.end());
+    EXPECT_EQ(agent.get_nodes_searched(), 1);
+    EXPECT_EQ(agent.get_completed_depth(), 0);
+    EXPECT_EQ(board.black, black_before);
+    EXPECT_EQ(board.white, white_before);
+}
+
+TEST_F(SearchMetricsTest, TimeLimitAbortReturnsLegalMoveAndRestoresBoard)
+{
+    g_config.board_size = 9;
+    Board board;
+    board.make_move(board.pos(4, 4), false);
+    const auto black_before = board.black;
+    const auto white_before = board.white;
+    Evaluator evaluator;
+    const std::vector<int> legal_moves = evaluator.get_valid_moves(board);
+    MinimaxAgent agent(20);
+
+    const int move = agent.get_best_move_timed(board, true, 1);
+
+    EXPECT_NE(std::find(legal_moves.begin(), legal_moves.end(), move), legal_moves.end());
+    EXPECT_LT(agent.get_completed_depth(), agent.get_max_depth());
+    EXPECT_EQ(board.black, black_before);
+    EXPECT_EQ(board.white, white_before);
 }
 
 TEST_F(SearchMetricsTest, TimedRootCandidatesHaveIndependentExactScores)
@@ -154,7 +233,7 @@ TEST_F(SearchMetricsTest, TimedRootCandidatesHaveIndependentExactScores)
             float expected;
             if (after_root.wins_at(candidate.move, black_to_move))
             {
-                expected = black_to_move ? 100000.0f : -100000.0f;
+                expected = moku::score::terminal(black_to_move, 1);
             }
             else
             {
@@ -167,7 +246,7 @@ TEST_F(SearchMetricsTest, TimedRootCandidatesHaveIndependentExactScores)
                 {
                     after_root.make_move(reply, opponent_is_black);
                     const float score = after_root.wins_at(reply, opponent_is_black)
-                                            ? (opponent_is_black ? 99999.0f : -99999.0f)
+                                            ? moku::score::terminal(opponent_is_black, 2)
                                             : evaluator.evaluate_board(after_root);
                     after_root.undo_move(reply);
                     expected =

@@ -1,6 +1,9 @@
 #include "config.hpp"
+#include "score.hpp"
 #include "tt/transposition_table.hpp"
 
+#include <array>
+#include <cstddef>
 #include <gtest/gtest.h>
 
 // Test cases for the transposition table
@@ -143,6 +146,21 @@ TEST(TranspositionTableTest, HashDiffersByColorOnSameSquare)
     EXPECT_NE(tt.compute_hash(black_board, true), tt.compute_hash(white_board, true));
 }
 
+TEST(TranspositionTableTest, HashSupportsFullBoardAfterSizeChange)
+{
+    g_config.board_size = 15;
+    TranspositionTable tt;
+    Board board;
+
+    g_config.board_size = 20;
+    board.make_move(MAX_SQUARES - 1, true);
+    const uint64_t full_hash = tt.compute_hash(board, false);
+
+    uint64_t incremental_hash = tt.compute_hash(Board{}, true);
+    incremental_hash = tt.update_hash(incremental_hash, MAX_SQUARES - 1, true);
+    EXPECT_EQ(incremental_hash, full_hash);
+}
+
 TEST(TranspositionTableTest, IncrementalUpdateMatchesFullHash)
 {
     g_config.board_size = 15;
@@ -222,28 +240,78 @@ TEST(TranspositionTableTest, DeeperOverwritesSameHash)
     EXPECT_EQ(entry.best_move, 2);
 }
 
+TEST(TranspositionTableTest, CollisionReplacesDifferentKeyRegardlessOfDepth)
+{
+    TranspositionTable tt(sizeof(TTEntry));
+    constexpr uint64_t first_hash = 1;
+    constexpr uint64_t colliding_hash = 2;
+    tt.store(first_hash, 10.0f, 8, TTEntry::EXACT, 1, 0);
+    tt.store(colliding_hash, 20.0f, 1, TTEntry::LOWERBOUND, 2, 0);
+
+    TTEntry entry;
+    EXPECT_FALSE(tt.probe(first_hash, entry, 0));
+    ASSERT_TRUE(tt.probe(colliding_hash, entry, 0));
+    EXPECT_EQ(entry.key, colliding_hash);
+    EXPECT_EQ(entry.depth, 1);
+    EXPECT_FLOAT_EQ(entry.score, 20.0f);
+    EXPECT_EQ(entry.flag, TTEntry::LOWERBOUND);
+    EXPECT_EQ(entry.best_move, 2);
+    EXPECT_EQ(tt.occupancy_permille(), 1000u);
+}
+
+TEST(TranspositionTableTest, ProbePreservesExactLowerAndUpperBoundFlags)
+{
+    TranspositionTable tt(4 * sizeof(TTEntry));
+    const std::array<int, 3> flags = {TTEntry::EXACT, TTEntry::LOWERBOUND, TTEntry::UPPERBOUND};
+
+    for (std::size_t i = 0; i < flags.size(); ++i)
+    {
+        const uint64_t hash = i + 1;
+        const float score = static_cast<float>(10 * (i + 1));
+        tt.store(hash, score, 4, flags[i], static_cast<int>(i), 0);
+
+        TTEntry entry;
+        ASSERT_TRUE(tt.probe(hash, entry, 0));
+        EXPECT_EQ(entry.flag, flags[i]);
+        EXPECT_EQ(entry.depth, 4);
+        EXPECT_FLOAT_EQ(entry.score, score);
+        EXPECT_EQ(entry.best_move, static_cast<int>(i));
+    }
+}
+
 TEST(TranspositionTableTest, MateScoreAdjustedByPly)
 {
     TranspositionTable tt;
     uint64_t hash = 0x3333ULL;
     // store a mate score found at ply 4
-    tt.store(hash, 95000.0f, 5, TTEntry::EXACT, 0, 4);
+    tt.store(hash, moku::score::terminal(true, 4), 5, TTEntry::EXACT, 0, 4);
 
     TTEntry entry;
     ASSERT_TRUE(tt.probe(hash, entry, 4));
     // store adds ply, probe subtracts ply -> round trip
-    EXPECT_FLOAT_EQ(entry.score, 95000.0f);
+    EXPECT_FLOAT_EQ(entry.score, moku::score::terminal(true, 4));
 }
 
 TEST(TranspositionTableTest, NegativeMateScoreAdjustedByPly)
 {
     TranspositionTable tt;
     uint64_t hash = 0x4444ULL;
-    tt.store(hash, -95000.0f, 5, TTEntry::EXACT, 0, 3);
+    tt.store(hash, moku::score::terminal(false, 3), 5, TTEntry::EXACT, 0, 3);
 
     TTEntry entry;
     ASSERT_TRUE(tt.probe(hash, entry, 3));
-    EXPECT_FLOAT_EQ(entry.score, -95000.0f);
+    EXPECT_FLOAT_EQ(entry.score, moku::score::terminal(false, 3));
+}
+
+TEST(TranspositionTableTest, MateDistanceIsRelativeToProbePly)
+{
+    TranspositionTable tt;
+    constexpr uint64_t hash = 0x4545ULL;
+    tt.store(hash, moku::score::terminal(true, 4), 5, TTEntry::EXACT, 0, 4);
+
+    TTEntry entry;
+    ASSERT_TRUE(tt.probe(hash, entry, 2));
+    EXPECT_FLOAT_EQ(entry.score, moku::score::terminal(true, 2));
 }
 
 TEST(TranspositionTableTest, ClearRemovesEntries)

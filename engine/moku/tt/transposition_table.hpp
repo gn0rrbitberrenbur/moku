@@ -59,7 +59,7 @@ public:
 
 private:
     // use MAX_SQUARES from board.hpp for zobrist arrays
-    uint64_t zobrist_black[MAX_SQUARES]; // 361 (19x19)
+    uint64_t zobrist_black[MAX_SQUARES]; // 400 (20x20)
     uint64_t zobrist_white[MAX_SQUARES];
     uint64_t zobrist_turn;
 

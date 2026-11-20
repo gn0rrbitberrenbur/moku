@@ -1,7 +1,7 @@
 # Extended Protocol Reference
 `extended_moku` includes the Gomocup command handling plus local display, help,
-and benchmark commands. These extensions are intended for debugging and
-measurement, not standard tournament communication.
+and search-metrics commands. These extensions are intended for debugging, not
+standard tournament communication.
 
 ## 1. Command Overview
 | Command | Purpose | Output |
@@ -9,7 +9,6 @@ measurement, not standard tournament communication.
 | `DISPLAY` | Display the current board | Raw board grid and stone counts |
 | `D` | Alias for `DISPLAY` | Same as `DISPLAY` |
 | `HELP` | Print a short command summary | Lines prefixed with `MESSAGE` |
-| `BENCHMARK depth time_limit_ms` | Run predefined benchmark positions | Human-readable benchmark report |
 | `METRICS [interval_ms]` | Toggle stderr diagnostics and JSON search metrics | `METRICS True` or `METRICS False` |
 
 Command words are case-insensitive. Standard commands and their current
@@ -30,8 +29,7 @@ INFO max_nodes 1000000
 ```
 
 An invalid or missing value leaves the current limit unchanged. The setting is
-read when a search starts and applies to searches in the extended engine,
-including `BENCHMARK`.
+read when a search starts and applies to searches in the extended engine.
 
 ## INFO max_memory
 `INFO max_memory <bytes>` bounds the extended engine's TT entry storage. The value
@@ -45,9 +43,9 @@ INFO max_memory 67108864
 ```
 
 This example caps TT entry storage at 64 MiB. The setting applies immediately
-to the current agent and to fresh agents used by subsequent `BENCHMARK` commands.
-All search paths, including SMP, use the same agent-local table; workers do not
-allocate separate tables. `START` and `RESTART` retain the selected capacity.
+to the current agent. All search paths, including SMP, use the same agent-local
+table; workers do not allocate separate tables. `START` and `RESTART` retain the
+selected capacity.
 
 A capacity change clears cached entries and occupancy while preserving the board
 and Zobrist keys. A budget that selects the current capacity retains cached entries.
@@ -57,9 +55,7 @@ to stdout. `HELP` lists the option.
 
 The budget covers entry-vector allocation, not locks, Zobrist keys, other engine
 objects, or allocator overhead. During resizing, old and replacement vectors coexist
-temporarily; this is not a process-wide or peak-memory limit. During `BENCHMARK`,
-the protocol agent's table remains allocated alongside one workload agent's table,
-each subject to the selected budget.
+temporarily; this is not a process-wide or peak-memory limit.
 
 `gomocup_moku` stores `max_memory` as metadata without resizing its table.
 Programmatic agents use the default capacity unless an explicit TT budget is supplied.
@@ -90,35 +86,7 @@ Prints `MESSAGE` lines describing `START`, `BEGIN`, `TURN`, `BOARD`, `INFO`,
 Use this document for the full extension reference rather than assuming that
 every implemented command appears in the help output.
 
-## 5. BENCHMARK depth time_limit_ms
-Example:
-
-```text
-BENCHMARK 4 1000
-```
-
-The handler requires a positive depth and a nonnegative time limit. Invalid
-arguments produce:
-
-```text
-ERROR invalid arguments for BENCHMARK
-```
-
-There is no protocol-handler upper bound of 20 for benchmark depth. With a
-positive time limit, each position uses the timed SMP search. With zero, each
-position uses fixed-depth search without a requested time limit. The limit
-is per position, not for the entire benchmark.
-
-The command runs synchronously and prints a version header, results table,
-and totals to stdout. There is no final `OK` or move response. See
-[docsBenchmark.md](docsBenchmark.md) for workloads and metric limitations.
-
-The runner sets `g_config.debug_output` to `false` and does not restore it.
-It temporarily changes the global board size for each workload and restores
-it on normal completion. It uses separate boards and agents rather than
-replacing the protocol engine's current position.
-
-## 6. METRICS
+## 5. METRICS
 Metrics output defaults to disabled. `METRICS [interval_ms]` inverts
 `g_config.debug_output` on each call. An optional positive integer sets the
 progress interval in milliseconds; omitting it retains the current interval
@@ -136,8 +104,8 @@ METRICS False
 ```
 
 Conditional search and move-handling diagnostics remain on stderr. This flag
-does not suppress explicit `DISPLAY`, `HELP`, or benchmark output, and it is not
-a universal logging switch. `BENCHMARK` disables it without restoring its value.
+does not suppress explicit `DISPLAY` or `HELP` output, and it is not a universal
+logging switch.
 
 Search metrics use `[METRICS] ` followed by JSON on stderr. Periodic
 `search_progress` and final `search_finished` events include TT capacity, allocated
@@ -147,13 +115,12 @@ See [docsSearch.md](docsSearch.md) for field definitions. The Python
 [match runner](../../benchmarking/README.md) logs both the parsed object and raw
 output. This extension is not part of the standard Gomocup protocol.
 
-## 7. Example Session and Limitations
+## 6. Example Session and Limitations
 ```text
 START 15
 BEGIN
 DISPLAY
 HELP
-BENCHMARK 3 500
 END
 ```
 
@@ -169,4 +136,3 @@ dispatcher branch for `ANALYZE`. Sending it returns `UNKNOWN ANALYZE`.
   handler interface.
 - [extended_protocol.cpp](../moku/engine/extended_protocol/extended_protocol.cpp):
   dispatch and extended command bodies.
-- [Benchmark implementation](../moku/benchmark/benchmark.cpp): workload execution.

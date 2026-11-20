@@ -19,8 +19,8 @@ memory cost: approximately `TT_SIZE * sizeof(TTEntry)`, plus overhead.
 An explicit byte budget selects the largest power-of-two slot count that fits,
 capped at `TT_SIZE`. Zero selects the default capacity; a positive budget must
 fit at least one `TTEntry`. The extended engine applies `INFO max_memory` to its
-current agent and passes the budget to benchmark agents. The standard Gomocup
-engine and default-constructed programmatic agents retain the default capacity.
+current agent. The standard Gomocup engine and default-constructed programmatic
+agents retain the default capacity.
 
 | `TTEntry` field | Meaning |
 | --- | --- |
@@ -53,14 +53,12 @@ Construction uses `std::mt19937_64` with seed `12345`. Full hashing XORs keys
 for occupied squares and includes the turn key when black is to move.
 An empty white-to-move board hashes to zero.
 
-Keys are initialized only for `g_config.squares()` at construction time.
-The board size is not independently encoded in the hash, and changing global
-dimensions does not reinitialize existing keys. Configure size before creating
-a table or agent and reconstruct it when switching dimensions. `clear()` only
-resets entries; it does not initialize additional keys.
-
-This also affects protocol engines constructed before a larger `START` size:
-accepting the command does not rebuild their agent's table.
+Keys are initialized for all `MAX_SQUARES` slots at construction, independent of
+the current active board size. The board size is not encoded in the hash, so cached
+entries must not be shared across dimensions. Both protocol handlers clear the table
+on `START`; programmatic callers that change global dimensions on a live agent must
+also clear its table. `clear()` resets entries and occupancy but does not regenerate
+Zobrist keys.
 
 ## 4. Replacement and Bounds
 `store()` replaces a slot when its full key differs or the new depth is at least
@@ -72,8 +70,10 @@ whether the depth or flag is sufficient for a search cutoff. The search layer
 performs that decision.
 
 Scores at or beyond `+90000` or `-90000` are treated as mate-like values.
-Storage normalizes them with the supplied ply, and probing adjusts them for
-the caller's ply. Regular evaluation scores are returned unchanged.
+Search uses terminal scores near `+1000000` or `-1000000`; storage normalizes
+them with the supplied ply, and probing adjusts them for the caller's ply.
+Static evaluation is clamped to `[-50000, +50000]`, so heuristic values are
+returned unchanged.
 
 ## 5. Usage Example and Constraints
 ```cpp
@@ -112,4 +112,4 @@ see [docsSearch.md](docsSearch.md).
 - [transposition_table.hpp](../moku/tt/transposition_table.hpp): entry type, capacity, and API.
 - [transposition_table.cpp](../moku/tt/transposition_table.cpp): hashing, replacement, and normalization.
 - [Search implementation](../moku/search/minimax.cpp): depth and bound interpretation.
-- [Core tests](../moku/tests/tests.cpp): `TranspositionTableTest` suite.
+- [Core tests](../moku/tests/engine_unit_tests/tests_transposition_table.cpp): `TranspositionTableTest` suite.

@@ -179,12 +179,10 @@ Shutdown and logging failures abort the run rather than silently dropping data.
 The runner manages the launched engine processes, not descendant process trees.
 Use direct engine executables rather than wrappers that leave detached children.
 
-### Notebook cancellation
+### Cancellation
 
-[The live notebook](benchmark_runs/2026_11_05_v0_0_9.ipynb) starts the benchmark
-in its plotting cell. Interrupting that cell sets a `threading.Event` and waits
-for the benchmark thread to finish cleanup. Run the setup and preparation cells
-before starting another match.
+The CLI handles Ctrl+C, finalizes the completed logs and run status, and exits
+with code 130. The Python API also accepts an optional keyword-only `stop_event`:
 
 The Python API accepts an optional keyword-only `stop_event`:
 
@@ -193,7 +191,7 @@ from threading import Event
 from benchmarking.src.runner import RunCancelled, run
 
 stop_event = Event()
-# Pass the event to the worker; the notebook calls stop_event.set() on interruption.
+# Set this event from the controlling thread to request cancellation.
 try:
     folder = run(config, progress_path=metrics_path, stop_event=stop_event)
 except RunCancelled:
@@ -211,11 +209,10 @@ participate in Elo/SPRT calculations. The manifest and summary record
 
 Shutdown sends `END` even when cancellation is requested and uses the existing
 bounded termination/kill waits. Cleanup can therefore take longer than the
-cancellation polling interval. The caller must set the event in a `finally`
-block and join its worker thread; interrupting a notebook cell alone does not
-signal a background thread. A forced kernel termination, a second interruption
-during cleanup, or detached descendants are outside this cooperative contract.
-Calls without `stop_event` retain the normal CLI behavior.
+cancellation polling interval. When running the API in a worker thread, the caller
+must set the event and join that thread. Forced process termination, a second
+interruption during cleanup, and detached descendants are outside this cooperative
+contract. Calls without `stop_event` retain normal CLI behavior.
 
 ## Output
 Every invocation creates its own folder:
@@ -251,17 +248,19 @@ Every invocation creates its own folder:
   metrics, failures and transcript names. Each `technical-NNNN.json` contains
   one search's protocol events and result. The summary of completed games is
   finalized even when the subsequent technical phase is interrupted.
-- Every stdout/stderr line has decoded `text` and `raw_base64` containing the
-  exact received bytes, including line endings or invalid UTF-8. Commands include
-  the sent CRLF terminator. An unterminated final output fragment is also retained.
+- Output lines are decoded as UTF-8 with replacement for invalid bytes. Ordinary
+  lines are stored in `text`; successfully parsed `[METRICS]` lines are stored as
+  a `metrics` object, while malformed metric lines retain `text` and add
+  `metrics_parse_error`. Commands are recorded as decoded text with their CRLF
+  terminator. Exact raw bytes are not retained.
 - Events identify engine, channel, sequence, monotonic nanoseconds since file
   creation, and the engine's currently observed requested ply. Initialization
   normally has a null ply. Move-acceptance, process lifecycle, EOF, and shutdown
   events are logged too.
-- `[METRICS]` JSON is parsed into a `metrics` field in addition to raw capture.
-  All fields are retained without renaming or filtering, for both
-  `search_progress` and `search_finished` events.
-  Malformed/nonfinite metric JSON retains its raw output and records
+- `[METRICS]` JSON is parsed into a `metrics` field; valid metric lines do not also
+  retain their decoded text. All metric fields are preserved without renaming or
+  filtering for both `search_progress` and `search_finished` events.
+- Malformed/nonfinite metric JSON retains its decoded output text and records
   `metrics_parse_error`.
 - Separate stdout and stderr pipes have no shared causal ordering. Timestamps,
   sequence numbers, and ply tags describe observed receipt and request context,

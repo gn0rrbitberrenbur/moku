@@ -1,7 +1,6 @@
 # Coordinate Tools Reference
 The tools submodule converts human-readable algebraic coordinates to the integer
-indices used by the board and search. It is used by benchmark position setup and
-is distinct from the Gomocup `X,Y` parser.
+indices used by the board and search. It is distinct from the Gomocup `X,Y` parser.
 
 ## 1. Public Interface
 ```cpp
@@ -28,7 +27,7 @@ These are different behaviors: omitting the argument does not automatically
 follow a changed global size.
 
 The converter checks coordinates against the selected dimensions but does not
-enforce the board bitsets' 19x19 storage limit. Pass a supported size.
+enforce the board bitsets' 20x20 storage limit. Pass a supported size.
 
 ## 3. Validation and Return Value
 The function returns `-1` when:
@@ -59,5 +58,4 @@ index-to-algebraic conversion is currently provided by this submodule.
 ## 5. Implementation Locations
 - [algebraic_to_index.hpp](../moku/game/tools/algebraic_to_index.hpp): declaration and default size.
 - [algebraic_to_index.cpp](../moku/game/tools/algebraic_to_index.cpp): parsing and conversion.
-- [Benchmark implementation](../moku/benchmark/benchmark.cpp): predefined position setup.
-- [Core tests](../moku/tests/tests.cpp): `AlgebraicConversion` suite.
+- [Core tests](../moku/tests/engine_unit_tests/tests_algebraic_conversion.cpp): `AlgebraicConversion` suite.

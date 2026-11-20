@@ -8,6 +8,8 @@
 #include <mutex>
 #include <thread>
 
+#include "../score.hpp"
+
 /**
  * This file implements the Minimax class defined in ../include/agent/minimax.hpp, which uses the
  * minimax algorithm with alpha-beta pruning to determine the best move for a given board state.
@@ -139,15 +141,14 @@ int MinimaxAgent::get_best_move_timed(Board& board, bool is_black, int time_limi
             float score;
             if (board.wins_at(move, is_black))
             {
-                score = is_black ? 100000.0f - static_cast<float>(max_depth - depth)
-                                 : -100000.0f + static_cast<float>(max_depth - depth);
+                score = moku::score::terminal(is_black, 1);
             }
             else
             {
                 // Root candidate scores feed policy targets and must be exact, not bounds.
                 const float alpha = -std::numeric_limits<float>::infinity();
                 const float beta = std::numeric_limits<float>::infinity();
-                score = minimax(board, depth - 1, alpha, beta, !is_black, new_hash, true);
+                score = minimax(board, depth - 1, alpha, beta, !is_black, new_hash, 1, true);
             }
             board.undo_move(move);
 
@@ -191,7 +192,7 @@ int MinimaxAgent::get_best_move_timed(Board& board, bool is_black, int time_limi
             depth_completed.store(depth, std::memory_order_relaxed);
 
             // if winning move found, stop immediately
-            if (std::abs(best_score) >= 90000)
+            if (std::abs(best_score) >= moku::score::MATE_THRESHOLD)
             {
                 if (g_config.debug_output == true)
                 {
@@ -241,7 +242,7 @@ int MinimaxAgent::get_best_move_timed(Board& board, bool is_black, int time_limi
  * @param hash The Zobrist hash of the current board state.
  */
 float MinimaxAgent::minimax(Board& board, int depth, float alpha, float beta, bool is_maximizing,
-                            uint64_t hash, bool exact_score)
+                            uint64_t hash, int ply, bool exact_score)
 {
     if (search_aborted.load(std::memory_order_relaxed))
         return 0;
@@ -263,8 +264,6 @@ float MinimaxAgent::minimax(Board& board, int depth, float alpha, float beta, bo
     {
         return 0;
     }
-
-    int ply = max_depth - depth;
 
     float original_alpha = alpha;
 
@@ -354,11 +353,12 @@ float MinimaxAgent::minimax(Board& board, int depth, float alpha, float beta, bo
             float eval;
             if (board.wins_at(move, true))
             {
-                eval = 100000.0f - static_cast<float>(max_depth - depth);
+                eval = moku::score::terminal(true, ply + 1);
             }
             else
             {
-                eval = minimax(board, depth - 1, alpha, beta, false, new_hash, exact_score);
+                eval = minimax(board, depth - 1, alpha, beta, false, new_hash, ply + 1,
+                               exact_score);
             }
             board.undo_move(move);
 
@@ -399,11 +399,12 @@ float MinimaxAgent::minimax(Board& board, int depth, float alpha, float beta, bo
             float eval;
             if (board.wins_at(move, false))
             {
-                eval = -100000.0f + static_cast<float>(max_depth - depth);
+                eval = moku::score::terminal(false, ply + 1);
             }
             else
             {
-                eval = minimax(board, depth - 1, alpha, beta, true, new_hash, exact_score);
+                eval = minimax(board, depth - 1, alpha, beta, true, new_hash, ply + 1,
+                               exact_score);
             }
             board.undo_move(move);
 
@@ -470,7 +471,9 @@ int MinimaxAgent::get_best_move(Board& board, bool is_black)
         uint64_t new_hash = tt.update_hash(hash, move, is_black);
 
         board.make_move(move, is_black);
-        float score = minimax(board, max_depth - 1, alpha, beta, !is_black, new_hash);
+        float score = board.wins_at(move, is_black)
+                          ? moku::score::terminal(is_black, 1)
+                          : minimax(board, max_depth - 1, alpha, beta, !is_black, new_hash, 1);
         board.undo_move(move);
 
         if (search_aborted.load(std::memory_order_relaxed))
@@ -607,12 +610,11 @@ int MinimaxAgent::get_best_move_timed_smp(Board& board, bool is_black, int time_
                 float score;
                 if (local.wins_at(move, is_black))
                 {
-                    score = is_black ? 100000.0f - static_cast<float>(max_depth - depth)
-                                     : -100000.0f + static_cast<float>(max_depth - depth);
+                    score = moku::score::terminal(is_black, 1);
                 }
                 else
                 {
-                    score = minimax(local, depth - 1, alpha, beta, !is_black, new_hash);
+                    score = minimax(local, depth - 1, alpha, beta, !is_black, new_hash, 1);
                 }
                 local.undo_move(move);
 
@@ -663,7 +665,7 @@ int MinimaxAgent::get_best_move_timed_smp(Board& board, bool is_black, int time_
                 }
             }
 
-            if (std::abs(current_best_score) >= 90000)
+            if (std::abs(current_best_score) >= moku::score::MATE_THRESHOLD)
             {
                 search_aborted = true;
                 break;

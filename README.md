@@ -18,7 +18,6 @@ moku/
 │       ├── search/ - minimax and search logic
 │       ├── eval/ - evaluator and move ordering
 │       ├── tt/ - transposition table and hashing
-│       ├── benchmark/ - benchmark utilities
 │       └── tests/ - unit and protocol tests
 ├── nnue/
 │   └── generate_dataset/ - dataset generation utilities for NNUE experiments
@@ -37,7 +36,7 @@ To get started with the scripts see [the documentation](scripts/docs_scripts.md)
 
 ### Build the complete project with CMake
 Configure the project from the repository root. By default, CMake enables the
-engine, tests, Python bindings, and NNUE dataset generator; WebAssembly is disabled.
+engine, tests, and NNUE dataset generator; WebAssembly is disabled.
 
 ```sh
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
@@ -48,13 +47,16 @@ ctest --test-dir build -C Release --output-on-failure --no-tests=error
 To build only selected components, set the corresponding `MOKU_BUILD_ENGINE`, `MOKU_BUILD_TESTS`, or `MOKU_BUILD_NNUE`
 CMake option to `OFF` during configuration.
 
+The [test reference](engine/docs/docsTests.md#4-protocol-test-harness) also
+describes how to run the standalone binary protocol checks with Python 3.
+
 ### WebAssembly build
 The project can build the `extended_moku` engine for WebAssembly using Emscripten.
 
 Make sure you have Emscriptem installed on your system ([See](https://emscripten.org/docs/getting_started/downloads.html))
 
-The full build scripts also run this build, so activate the Emscripten SDK environment before running `scripts/build.ps1` or `scripts/build.sh`.
+The full build scripts also run this build, so activate the Emscripten SDK environment before running `scripts/build/build.ps1` or `scripts/build/build.sh`.
 
-The dedicated `scripts/build_wasm.ps1` and `scripts/build_wasm.sh` scripts build only the WebAssembly target.
+The dedicated `scripts/build/build_wasm.ps1` and `scripts/build/build_wasm.sh` scripts build only the WebAssembly target.
 
 Both use `build/wasm` as a separate CMake build directory, the generated `extended_moku_wasm.js` and `.wasm` files are under `build/wasm/engine/moku/`.

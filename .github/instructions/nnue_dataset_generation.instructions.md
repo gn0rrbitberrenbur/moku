@@ -56,7 +56,8 @@ below the minimum disables openings. Board dimensions are validated from 5 throu
 
 - Set global board dimensions before launching workers and keep them stable throughout
   generation. Initialize the evaluator positional cache before launching workers.
-  Board indices are row-major; black/white bitsets have capacity 361.
+  Board indices are row-major; engine black/white bitsets have capacity 400. The
+  generator accepts board sizes 5 through 19.
 - Workers own agents, evaluators, boards, RNGs, and split buffers. Each uses timed
   single-thread search and clears its TT per game. Worker seeds are `seed + index`.
   Treat the evaluator's shared positional cache as synchronization-sensitive.
@@ -129,7 +130,7 @@ The project requires CMake >=3.15 and C++17. The verification commands below use
 CMake/CTest >=3.20 for `--test-dir` support. Run them from the repository root:
 
 ```sh
-cmake -S . -B build-nnue -DCMAKE_BUILD_TYPE=Release -DMOKU_BUILD_ENGINE=OFF -DMOKU_BUILD_TESTS=ON -DMOKU_BUILD_PYTHON=OFF -DMOKU_BUILD_NNUE=ON
+cmake -S . -B build-nnue -DCMAKE_BUILD_TYPE=Release -DMOKU_BUILD_ENGINE=OFF -DMOKU_BUILD_TESTS=ON -DMOKU_BUILD_NNUE=ON
 cmake --build build-nnue --config Release --target nnue_gen nnue_tests
 ctest --test-dir build-nnue -C Release -R '^(DatasetQuality|MokuContract)\.' --output-on-failure --no-tests=error
 ```

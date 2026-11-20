@@ -1,6 +1,5 @@
 #include "extended_protocol.hpp"
 
-#include "../../benchmark/benchmark.hpp"
 #include "config.hpp"
 
 #include <cctype>
@@ -31,6 +30,10 @@ void Engine::run()
     std::string line;
     while (running && std::getline(std::cin, line))
     {
+        if (!line.empty() && line.back() == '\r')
+        {
+            line.pop_back();
+        }
         if (!line.empty())
         {
             process_command(line);
@@ -108,10 +111,6 @@ void Engine::process_command(const std::string& line)
     {
         cmd_help();
     }
-    else if (cmd_upper == "BENCHMARK")
-    {
-        cmd_benchmark(iss);
-    }
     else
     {
         std::cout << "UNKNOWN " << cmd << std::endl;
@@ -133,7 +132,7 @@ void Engine::cmd_start(std::istringstream& iss)
         size = 15; // Default
     }
 
-    // check for valid size (5-19)
+    // Board storage supports sizes 5 through MAX_SIZE.
     if (size < 5 || size > MAX_SIZE)
     {
         std::cout << "ERROR unsupported board size " << size << std::endl;
@@ -144,6 +143,7 @@ void Engine::cmd_start(std::istringstream& iss)
     // set board size in global config and reinitialize board
     g_config.board_size = size;
     board = Board();
+    agent.clear_tt();
 
     std::cout << "OK" << std::endl;
     std::cout.flush(); // FLUSH
@@ -534,29 +534,6 @@ void Engine::cmd_help()
     std::cout << "MESSAGE   ABOUT - Brain information" << std::endl;
     std::cout << "MESSAGE   METRICS [interval_ms] - Toggle search metrics" << std::endl;
     std::cout << "MESSAGE   END - Terminate" << std::endl;
-}
-
-/**
- * This function processes the BENCHMARK command, which is a debug command to run a benchmark of the
- * AI search. BENCHMARK depth time_limit_ms - Run benchmark with given depth and time limit No
- * response expected
- * @param iss An input string stream containing the command arguments
- * @return void
- */
-void Engine::cmd_benchmark(std::istringstream& iss)
-{
-    int depth;
-    int time_limit_ms;
-
-    if (!(iss >> depth >> time_limit_ms) || depth <= 0 || time_limit_ms < 0)
-    {
-        std::cout << "ERROR invalid arguments for BENCHMARK" << std::endl;
-        std::cout.flush();
-        return;
-    }
-
-    run_benchmark(depth, time_limit_ms, static_cast<uint64_t>(g_config.max_memory));
-    std::cout.flush();
 }
 
 /**

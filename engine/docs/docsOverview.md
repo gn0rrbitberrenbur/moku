@@ -16,8 +16,7 @@ limitations. Examples assume a supported board size and valid positions.
 | Transposition table | [docsTranspositionTable.md](docsTranspositionTable.md) | Zobrist hashes and cached search results |
 | Engine | [docsEngine.md](docsEngine.md) | Executable entry points and command processing |
 | Gomocup protocol | [docsGomocupProtocol.md](docsGomocupProtocol.md) | Standard commands and compatibility notes |
-| Extended protocol | [docsExtendedProtocol.md](docsExtendedProtocol.md) | Display, help, benchmark commands |
-| Benchmark | [docsBenchmark.md](docsBenchmark.md) | Predefined search workloads and reporting |
+| Extended protocol | [docsExtendedProtocol.md](docsExtendedProtocol.md) | Display, help, and search metrics |
 | Tests | [docsTests.md](docsTests.md) | GoogleTest suites and focused validation |
 | Build and release | [docsBuild.md](docsBuild.md) | CMake targets, dependencies, and CI |
 
@@ -34,8 +33,8 @@ stdin
        -> stderr diagnostics
 ```
 
-The extended executable adds access to board display, the benchmark runner, and
-the `METRICS` command for toggling diagnostics and search-metric output. See the
+The extended executable adds access to board display, help, and the `METRICS`
+command for toggling diagnostics and search-metric output. See the
 [extended protocol reference](docsExtendedProtocol.md#6-metrics).
 The two protocol implementations are separate; they are not linked into the same
 executable.

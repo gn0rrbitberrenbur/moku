@@ -28,6 +28,10 @@ void Engine::run()
     std::string line;
     while (running && std::getline(std::cin, line))
     {
+        if (!line.empty() && line.back() == '\r')
+        {
+            line.pop_back();
+        }
         if (!line.empty())
         {
             process_command(line);
@@ -110,7 +114,7 @@ void Engine::cmd_start(std::istringstream& iss)
         size = 15; // Default
     }
 
-    // check for valid size (5-19)
+    // Board storage supports sizes 5 through MAX_SIZE.
     if (size < 5 || size > MAX_SIZE)
     {
         std::cout << "ERROR unsupported board size " << size << std::endl;
@@ -121,6 +125,7 @@ void Engine::cmd_start(std::istringstream& iss)
     // set board size in global config and reinitialize board
     g_config.board_size = size;
     board = Board();
+    agent.clear_tt();
 
     std::cout << "OK" << std::endl;
     std::cout.flush(); // FLUSH

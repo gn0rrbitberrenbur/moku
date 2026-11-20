@@ -2,8 +2,8 @@
 
 ## Project And Ownership
 
-moku is an MIT-licensed C++17 Gomoku engine with protocol executables, Python bindings,
-and a self-play dataset generator. The evaluator uses tactical patterns and positional
+moku is an MIT-licensed C++17 Gomoku engine with protocol executables, a standalone
+Python match runner, and a self-play dataset generator. The evaluator uses tactical patterns and positional
 scores. Search uses alpha-beta minimax, iterative deepening, a Zobrist transposition
 table, and a Lazy SMP entry point. The NNUE directory produces training data.
 
@@ -12,16 +12,16 @@ Repository-relative paths:
 | Path | Responsibility |
 | --- | --- |
 | `CMakeLists.txt` | Root configuration, feature options, dependency setup, subdirectories |
-| `VERSION` | Root CMake project and Python package version, in `major.minor.patch` form |
-| `cmake/Dependencies.cmake` | GoogleTest and pybind11 discovery/FetchContent helpers |
+| `VERSION` | Canonical CMake and runtime project version, in `major.minor.patch` form |
+| `cmake/Dependencies.cmake` | GoogleTest and optional pybind11 FetchContent helpers |
 | `cmake/CompilerWarnings.cmake` | Target-local warning flags and warnings-as-errors option |
 | `engine/moku/` | Active engine CMake targets and C++ implementation |
 | `engine/moku/game/`, `engine/moku/eval/`, `engine/moku/search/`, `engine/moku/tt/` | Board, evaluation, search, hashing/cache |
 | `engine/moku/engine/` | Gomocup and extended stdin/stdout protocol handlers |
-| `engine/moku/benchmark/`, `engine/moku/tests/` | Benchmark workloads and engine GoogleTest suites |
-| `benchmarking/` | Standalone paired Python engine matches and raw/structured debug-metric logs |
+| `engine/moku/tests/` | Engine and protocol GoogleTest suites |
+| `benchmarking/` | Standalone paired Python engine matches and decoded/structured protocol logs |
 | `engine/docs/` | Module references; entry point `docsOverview.md` |
-| `engine/CMakeLists.txt` | Additional engine build description; inspect root routing before editing |
+| `engine/moku/CMakeLists.txt` | Active core, protocol, WebAssembly, and engine test targets |
 | `nnue/generate_dataset/` | Tactical-safe self-play CLI, v3 shards and manifests, NumPy reader, quality analysis and tests |
 | `scripts/` | Paired PowerShell/Bash build and CTest convenience scripts |
 | `.github/workflows/build.yml` | Ubuntu/Windows engine artifact and tagged-release workflow |
@@ -37,28 +37,30 @@ Search debug metrics are `[METRICS]` JSON on stderr, with periodic
 Keep engine fields and their semantics consistent with `engine/docs/docsSearch.md`.
 Only the extended protocol applies `INFO max_memory <bytes>` to TT entry storage;
 zero restores the default capacity. Standard Gomocup handling remains metadata-only.
-Preserve this boundary and pass the extended budget to benchmark workload agents.
-The standalone `benchmarking` runner retains all parsed metric fields together
-with decoded text and exact bytes. Verify logging with
-`python -m unittest benchmarking.tests.test_benchmarking.ProtocolTests -v`.
+The setting bounds only the active extended-protocol agent's TT entry storage.
+The standalone `benchmarking` runner retains parsed metric objects or decoded
+transport lines; malformed metric lines retain their text and parse error.
+Exact raw bytes are not stored. See `benchmarking/README.md` for the log contract.
 
 ## Toolchain And Dependencies
 
 - Configure the complete repository with CMake 3.15 or newer and a C++17 compiler.
 	The root adds `engine/moku`; its `moku_core` target publishes C++17 and PIC.
 - `moku_core` has the alias `moku::core`. NNUE links this local library.
-- GoogleTest is fetched at `v1.14.0` when tests are enabled. pybind11 discovery first
-	uses an installed CMake package, then FetchContent at `v3.0.1`. Dependency downloads
-	require network access or provisioned FetchContent source overrides.
-- `VERSION` supplies root/package metadata. Runtime `GameConfig::version` uses the
-	`MOKU_VERSION` compile definition, with `"unknown"` as its header fallback. Verify
+- GoogleTest is fetched at `v1.14.0` when tests are enabled. Dependency downloads
+	require network access or a provisioned FetchContent source override. The pybind11
+	helper is not used by an active target.
+- `VERSION` supplies the CMake and runtime project version. Runtime `GameConfig::version`
+	uses the `MOKU_VERSION` compile definition, with `"unknown"` as its header fallback. Verify
 	the target's compile definitions when changing version reporting.
 
 ## Build And Test
 
-Run commands from the repository root. Each of `MOKU_BUILD_ENGINE`, `MOKU_BUILD_TESTS`, and `MOKU_BUILD_NNUE` defaults to `ON`. `MOKU_BUILD_WASM` defaults
-to `OFF`; configure WASM separately with Emscripten. The local core is built
-independently of these feature switches. `MOKU_WARNINGS_AS_ERRORS` defaults to `OFF`.
+Run commands from the repository root. In a standalone build, `MOKU_BUILD_ENGINE`,
+`MOKU_BUILD_TESTS`, and `MOKU_BUILD_NNUE` default to `ON`. `MOKU_BUILD_WASM`
+defaults to `OFF`; configure WASM separately with Emscripten. The local core is
+built independently of these feature switches. `MOKU_WARNINGS_AS_ERRORS` defaults
+to `OFF`. The active build does not provide a Python binding target.
 For a top-level single-configuration build, the default configuration is `Release`.
 
 The verification commands below use CMake/CTest 3.20 or newer for `--test-dir` support.
@@ -76,11 +78,12 @@ Engine-only verification, with a separate build directory to isolate cached opti
 
 ```sh
 cmake -S . -B build-engine -DCMAKE_BUILD_TYPE=Release -DMOKU_BUILD_ENGINE=ON -DMOKU_BUILD_TESTS=ON -DMOKU_BUILD_NNUE=OFF
-cmake --build build-engine --config Release --target gomocup_moku extended_moku moku_tests gomocup_protocol_tests extended_protocol_tests
+cmake --build build-engine --config Release --target gomocup_moku extended_moku engine_unit_tests gomocup_protocol_tests extended_protocol_tests
 ctest --test-dir build-engine -C Release --output-on-failure --no-tests=error
 ```
 
-Other active targets are `_core`, `nnue_gen`, and, with tests enabled, `nnue_tests`.
+Other active targets are `extended_protocol_tests`, `nnue_gen`, and, with tests
+enabled and NNUE enabled, `nnue_tests`.
 Use the area instructions for their focused checks. GoogleTest discovery registers
 suite/case names; inspect them with `ctest --test-dir <build-dir> -C Release -N`
 before choosing a `-R` expression. Verify that the expected tests actually execute.
@@ -99,10 +102,11 @@ Linux or macOS. Test runners operate on the existing native build directory. Che
 each script's options, target, CTest expression, and generator configuration before
 relying on it; the commands above describe the active root target graph.
 
-The workflow declares tag (`v*`) and manual triggers, Ubuntu/Windows engine builds,
-artifact uploads, and a release job. Run relevant tests explicitly as part of local
-verification. Treat workflow and packaging configuration as code: validate paths
-against the current tree and exercise the affected operation before claiming success.
+The workflow runs for pushed tags and manual dispatch. It builds native protocol
+executables on Ubuntu and Windows, builds WebAssembly on Ubuntu, uploads three
+platform artifacts, and creates a release. Run relevant tests explicitly as part
+of local verification. Treat workflow and packaging configuration as code: validate
+paths against the current tree and exercise the affected operation before claiming success.
 
 ## Code Style
 
@@ -114,8 +118,7 @@ against the current tree and exercise the affected operation before claiming suc
 	`UPPER_SNAKE_CASE` constants/macros. Use `#pragma once` in new C++ headers.
 - Keep headers self-contained, preserve const-correctness, and qualify standard-library
 	names. The warning helper uses `/W4` on MSVC or `-Wall -Wextra -pedantic` elsewhere.
-- Follow nearby Python style: four-space indentation and `snake_case` functions.
-	Keep Python wrappers and C++ binding signatures consistent.
+	- Follow nearby Python style: four-space indentation and `snake_case` functions.
 - Describe nontrivial interfaces above the function. Preserve existing parameter/
 	return documentation conventions. Keep comments factual and technically useful.
 
