@@ -264,6 +264,7 @@ void Engine::cmd_board()
 
     std::vector<std::pair<int, int>> own_moves;
     std::vector<std::pair<int, int>> opp_moves;
+    std::vector<int> unplayable_moves;
 
     std::string line;
     while (std::getline(std::cin, line))
@@ -283,9 +284,9 @@ void Engine::cmd_board()
         std::istringstream lss(line);
         if (lss >> x >> c1 >> y >> c2 >> field)
         {
-            int pos = y * g_config.board_size + x;
-            if (pos >= 0 && pos < g_config.squares())
+            if (x >= 0 && x < g_config.board_size && y >= 0 && y < g_config.board_size)
             {
+                const int pos = y * g_config.board_size + x;
                 if (field == 1)
                 {
                     own_moves.push_back({pos, 1});
@@ -293,6 +294,10 @@ void Engine::cmd_board()
                 else if (field == 2)
                 {
                     opp_moves.push_back({pos, 2});
+                }
+                else if (field == 3)
+                {
+                    unplayable_moves.push_back(pos);
                 }
             }
         }
@@ -309,6 +314,8 @@ void Engine::cmd_board()
     {
         board.make_move(move.first, !we_are_black);
     }
+    for (int move : unplayable_moves)
+        board.mark_unplayable(move);
 
     bool is_black = (board.black.count() == board.white.count());
     int search_time =
@@ -405,7 +412,17 @@ void Engine::cmd_info(std::istringstream& iss)
     }
     else if (key == "rule")
     {
-        iss >> g_config.rule;
+        int rule;
+        if (iss >> rule && rule >= 0)
+        {
+            iss >> std::ws;
+            if (iss.eof())
+            {
+                if (g_config.rule != rule)
+                    agent.clear_tt();
+                g_config.rule = rule;
+            }
+        }
     }
     else if (key == "folder")
     {

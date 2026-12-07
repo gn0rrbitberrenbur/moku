@@ -7,7 +7,7 @@ move-ordering priorities. It is a handcrafted evaluator.
 | --- | --- |
 | `evaluate_board(board)` | `float` score; positive favors black, negative favors white |
 | `evaluate_board_stm(board, black_to_move)` | Same score from the side-to-move perspective |
-| `get_valid_moves(board)` | Vector of nearby empty candidate indices |
+| `get_valid_moves(board, is_black)` | Vector of nearby empty legal candidate indices |
 | `move_priority(board, move, is_black)` | Ordering priority for a hypothetical move |
 | `position_score(pos)` | Center-proximity score |
 | `score_window(board, pos, dx, dy, is_black)` | Gap-aware five-cell window score |
@@ -52,14 +52,16 @@ score to `[-50000, +50000]`; terminal win scores belong to search and are kept
 outside this range.
 
 ## 3. Candidate Generation and Ordering
-On an empty board, `get_valid_moves()` returns only the center index.
-Otherwise, it collects empty squares within offsets `-2` through `2` in both
-coordinates around every stone. A bitset removes duplicates; the result is
-returned in ascending index order.
+On an empty board, `get_valid_moves()` returns the center index when it is
+legal; otherwise it returns all legal squares. On a nonempty board, it collects
+empty squares within offsets `-2` through `2` in both coordinates around every
+stone. A bitset removes duplicates; the result is returned in ascending index
+order. It excludes protocol-marked unavailable squares and, when Renju is
+selected, forbidden moves for Black.
 
-Despite its name, this is a restricted candidate generator, not a full Gomoku
-legality API. Distant empty squares are omitted, and Renju restrictions are
-not checked.
+This is a restricted candidate generator, not a full Gomoku legality API.
+Distant empty squares are omitted. `Board::is_legal_move()` performs the
+occupancy and Renju checks for each generated candidate.
 
 `move_priority()` inspects consecutive neighbors on both sides of a candidate:
 
@@ -80,7 +82,7 @@ Board board;
 Evaluator evaluator;
 const float black_score = evaluator.evaluate_board(board);
 const float white_to_move_score = evaluator.evaluate_board_stm(board, false);
-const std::vector<int> candidates = evaluator.get_valid_moves(board);
+const std::vector<int> candidates = evaluator.get_valid_moves(board, true);
 ```
 
 An empty default board scores zero and produces the center candidate 112.

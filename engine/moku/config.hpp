@@ -6,6 +6,11 @@
 #define MOKU_VERSION "unknown"
 #endif
 
+constexpr int GOMOCUP_RULE_EXACT_FIVE = 1;
+constexpr int GOMOCUP_RULE_CONTINUOUS = 2;
+constexpr int GOMOCUP_RULE_RENJU = 4;
+constexpr int GOMOCUP_RULE_CARO = 8;
+
 struct GameConfig
 {
 

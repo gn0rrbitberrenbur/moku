@@ -366,6 +366,47 @@ TEST_F(GomocupProtocolTest, BOARD_RenjuForbiddenFieldThreeIsNotPlayed)
     EXPECT_FALSE(x == 7 && y == 7);
 }
 
+TEST_F(GomocupProtocolTest, INFO_RuleSelectsSupportedVariantsWithoutStdout)
+{
+    ProtocolEngine engine;
+
+    EXPECT_TRUE(engine.execute("INFO rule 1").empty());
+    EXPECT_EQ(g_config.rule, GOMOCUP_RULE_EXACT_FIVE);
+    EXPECT_TRUE(engine.execute("INFO rule 4").empty());
+    EXPECT_EQ(g_config.rule, GOMOCUP_RULE_RENJU);
+
+    EXPECT_TRUE(engine.execute("INFO rule 4 invalid").empty());
+    EXPECT_EQ(g_config.rule, GOMOCUP_RULE_RENJU);
+}
+
+TEST_F(GomocupProtocolTest, BOARD_RenjuSearchAvoidsBlackDoubleThree)
+{
+    g_config.max_depth = 1;
+    ProtocolEngine engine;
+    ASSERT_TRUE(is_ok_response(engine.execute("START 15")));
+    engine.execute("INFO rule 4");
+    engine.execute("INFO timeout_turn 100");
+
+    const std::string input = "6,7,1\n"
+                              "8,7,1\n"
+                              "7,6,1\n"
+                              "7,8,1\n"
+                              "0,0,2\n"
+                              "2,0,2\n"
+                              "4,0,2\n"
+                              "6,0,2\n"
+                              "DONE\n";
+    const std::string output = engine.execute("BOARD", input);
+
+    expect_coordinate(output, 15);
+    std::istringstream stream(output);
+    int x;
+    int y;
+    char comma;
+    ASSERT_TRUE(stream >> x >> comma >> y);
+    EXPECT_FALSE(x == 7 && y == 7);
+}
+
 /**
  * "INFO [key] [value]"
  * This command is used by the manager to send information to the brain.

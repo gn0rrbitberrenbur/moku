@@ -34,7 +34,7 @@ Supported protocol commands can update selected settings at runtime.
 | `time_left` | `int` | `2147483647` | Stored remaining game time in milliseconds |
 | `max_memory` | `long long` | `0` | Memory limit metadata in Gomocup; TT byte budget in the extended engine |
 | `game_type` | `int` | `0` | Stored opponent or game category |
-| `rule` | `int` | `0` | Stored rule bitmask |
+| `rule` | `int` | `0` | Active Gomocup rule bitmask |
 | `folder` | `std::string` | Empty string | Stored directory for persistent data |
 | `debug_output` | `bool` | `false` | Enables conditional search and protocol diagnostics |
 | `metrics_logging_interval` | `int` | `10` | Minimum progress-metric interval in milliseconds |
@@ -148,21 +148,25 @@ currently used to enforce limits or select game behavior:
 | `timeout_match` | `INFO timeout_match N` | Total game time limit in milliseconds; `0` means unlimited |
 | `time_left` | `INFO time_left N` | Remaining game time; `2147483647` means unlimited |
 | `game_type` | `INFO game_type N` | `0`: human, `1`: engine, `2`: tournament, `3`: network tournament |
-| `rule` | `INFO rule N` | Rule-variant bitmask |
 | `folder` | `INFO folder path` | Directory supplied for persistent data |
 
 Negative `time_left` values are possible under the protocol when the engine has
 run out of game time. moku stores them but does not adjust its search budget
 based on them. Total game time and process-wide memory limits must be monitored externally.
 
-The specification defines the following combinable `rule` bits:
+`INFO rule N` selects the Gomocup rule bitmask. The handlers accept one
+nonnegative integer, produce no stdout response, and clear the transposition
+table when the value changes. The specification defines these combinable bits:
 
-- `1`: exactly five stones in a row win.
+- `1`: exactly five stones in a row win for both colors (Standard).
 - `2`: continuous play.
-- `4`: Renju.
+- `4`: Renju; Black's overline, double-four, and double-three moves are forbidden,
+  Black wins with exactly five, and White wins with five or more.
 - `8`: Caro.
 
-Assigning these bits does **not** switch moku to the corresponding rules.
+Moku implements bits 1 and 4. Bit 2 and bit 8 are stored but do not change game
+behavior. When bit 4 is set, Renju's asymmetric win and forbidden-move rules
+take precedence over bit 1.
 
 `folder` defaults to an empty string. The current parser reads one
 whitespace-delimited token, so paths containing spaces are not read in full.

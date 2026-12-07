@@ -304,6 +304,7 @@ this skill file; recorded benchmark data remains evidence for the analyzed run:
 - [Standalone benchmark contracts](../../../benchmarking/README.md)
 - [Runner JSON and event handling](../../../benchmarking/src/runner.py)
 - [Paired Elo and SPRT](../../../benchmarking/src/statistics.py)
+- [CLI report contracts](../../../cli/docs/docsTestMode.md)
 - [CLI report serialization and statistics](../../../cli/moku-cli/tests/test_report.cpp)
 - [Search, timing, SMP, and metrics](../../../engine/docs/docsSearch.md)
 - [Evaluation and candidate behavior](../../../engine/docs/docsEvaluation.md)

@@ -19,7 +19,8 @@ the ownership list below are relative to the repository root.
   count with a fallback of one.
   Runtime version comes from `MOKU_VERSION`, falling back to `"unknown"`.
   sizes 5 through 20. The NNUE generator separately validates sizes 5 through 19.
-  `Board` stores black and white stones in separate fixed-capacity bitsets.
+  `Board` stores black and white stones and protocol-marked unavailable squares
+  in separate fixed-capacity bitsets.
   TT keys are initialized for the full 400-square storage. Both handlers clear
   cached entries when `START` resets the board; programmatic callers must also clear
   the TT when changing dimensions on a live agent because board size is not hashed.
@@ -27,7 +28,11 @@ the ownership list below are relative to the repository root.
   positions, agents, and tables are in use; reconstruct geometry-dependent objects
   after a size change.
   `make_move` sets the selected color; `undo_move` clears both colors at that index.
-  Wins use freestyle rules: a contiguous run of at least five stones wins.
+  Gomocup rule bit 1 requires exactly five for both colors. Rule bit 4 selects
+  Renju: Black wins with exactly five, White with five or more, and Black may not
+  make an overline, double-four, or double-three. Renju takes precedence if both
+  bits are set. Rule bits 2 (continuous play) and 8 (Caro) remain unsupported.
+  Gomocup `BOARD` field 3 marks an unavailable square and is excluded from search.
   The helper returns `-1` for rejected input; a nonpositive size selects global size.
 
 ## Evaluation, Search, And Hashing
@@ -35,7 +40,8 @@ the ownership list below are relative to the repository root.
   for the supplied side to move. Preserve this distinction in callers and datasets.
   Candidates are sorted empty indices within Chebyshev distance two of existing stones;
   an empty board yields the center. Candidate moves differ from all empty squares.
-  `-1`; the caller commits the selected move. Preserve make/undo state consistency.
+  `-1`; the caller commits the selected move. Candidate generation filters
+  protocol-marked squares and Renju-illegal Black moves. Preserve make/undo state consistency.
   `get_completed_depth()` exposes the completed-depth counter for consumers such as
   dataset quality gating; zero means no root iteration completed.
   Time checks are cooperative. Its root candidates carry move, black-positive score,
@@ -80,10 +86,12 @@ protocol responses; emit diagnostics and metrics to stderr.
   timed SMP; infer colors from existing stone counts.
   using counts and replies through single-thread timed search. Preserve both-color
   position-loading and reply-state tests when editing this logic.
-  `max_memory`, `game_type`, `rule`, `folder`, `depth`, and, in the extended
+  `max_memory`, `game_type`, `folder`, `depth`, and, in the extended
   protocol, `max_nodes`. Depth accepts 1 through 20; `max_nodes` accepts nonnegative
-  values, with zero disabling the limit. Several fields are stored metadata; trace
-  their consumers before assigning behavior.
+  values, with zero disabling the limit. `INFO rule` selects exact-five (bit 1)
+  or Renju (bit 4) and clears the TT when its value changes. `timeout_match`,
+  `time_left`, `game_type`, and `folder` remain stored metadata; trace consumers
+  before assigning other settings new behavior.
   budget. Parse exactly one nonnegative
   `long long`; invalid input or allocation failure retains the table and setting and
   writes an error to stderr, with no stdout response. `START`/`RESTART` retain capacity.

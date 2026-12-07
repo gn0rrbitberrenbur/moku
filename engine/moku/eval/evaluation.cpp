@@ -103,8 +103,6 @@ void score_line(const Board& board, const std::array<int, MAX_SIZE>& line, int l
                         features.winning_squares.set(line[start + i]);
                 }
             }
-            else if (count == 5)
-                features.five = true;
         }
 
         // An open three can become .XXXX. in one move, including a broken three.
@@ -280,6 +278,8 @@ float Evaluator::evaluate_board(const Board& board) const
                 score_line(board, line, length, black, white);
         }
     }
+    black.five = board.has_won(true);
+    white.five = board.has_won(false);
     score += pattern_score(black) - pattern_score(white);
 
     return std::clamp(static_cast<float>(score), -moku::score::MAX_HEURISTIC_SCORE,
@@ -525,7 +525,7 @@ int Evaluator::move_priority(const Board& board, int move, bool is_black) const
  * where each position is an index (0-224) corresponding to an empty square on the board that is
  * near existing pieces
  */
-std::vector<int> Evaluator::get_valid_moves(const Board& board) const
+std::vector<int> Evaluator::get_valid_moves(const Board& board, bool is_black) const
 {
     const int SIZE = g_config.board_size;
     const int SQUARES = SIZE * SIZE;
@@ -535,7 +535,16 @@ std::vector<int> Evaluator::get_valid_moves(const Board& board) const
     if (board.black.count() == 0 && board.white.count() == 0)
     {
         int center = (SIZE / 2) * SIZE + (SIZE / 2);
-        moves.push_back(center);
+        if (board.is_legal_move(center, is_black))
+        {
+            moves.push_back(center);
+            return moves;
+        }
+        for (int pos = 0; pos < SQUARES; ++pos)
+        {
+            if (board.is_legal_move(pos, is_black))
+                moves.push_back(pos);
+        }
         return moves;
     }
 
@@ -572,7 +581,7 @@ std::vector<int> Evaluator::get_valid_moves(const Board& board) const
     moves.reserve(candidates.count());
     for (int pos = 0; pos < SQUARES; pos++)
     {
-        if (candidates.test(pos))
+        if (candidates.test(pos) && board.is_legal_move(pos, is_black))
         {
             moves.push_back(pos);
         }

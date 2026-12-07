@@ -19,12 +19,12 @@ repetitions = 5
 # Reference first, candidate second. No shell is used.
 [[engines]]
 name = "reference"
-command = ['']
+command = ['C:\python\moku-main\old_engines\v0.1.0\extended_moku.exe']
 cwd = ".."
 
 [[engines]]
 name = "candidate"
-command = ['']
+command = ['C:\python\moku-main\build\engine\moku\extended_moku.exe']
 cwd = ".."
 
 [sprt]

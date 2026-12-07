@@ -15,6 +15,7 @@ protected:
     {
         saved_config = g_config;
         g_config.board_size = 7;
+        g_config.rule = 0;
     }
 
     void TearDown() override
@@ -91,4 +92,73 @@ TEST_F(BoardTest, UncommittedWinningMoveIsNotYetOnBoard)
 
     EXPECT_FALSE(board.check_win());
     EXPECT_TRUE(board.wins_at(board.pos(0, 4), true));
+}
+
+TEST_F(BoardTest, ExactFiveRuleRejectsOverlinesAsWins)
+{
+    g_config.rule = GOMOCUP_RULE_EXACT_FIVE;
+    Board board;
+    for (int col = 1; col <= 5; ++col)
+        board.make_move(board.pos(3, col), true);
+
+    EXPECT_TRUE(board.check_win());
+    board.make_move(board.pos(3, 6), true);
+    EXPECT_FALSE(board.check_win());
+    EXPECT_FALSE(board.wins_at(board.pos(3, 6), true));
+
+    g_config.rule = 0;
+    EXPECT_TRUE(board.check_win());
+}
+
+TEST_F(BoardTest, RenjuRejectsBlackOverlineAndAllowsExactFive)
+{
+    g_config.rule = GOMOCUP_RULE_RENJU;
+    Board board;
+    for (int col = 1; col <= 5; ++col)
+        board.make_move(board.pos(3, col), true);
+    EXPECT_FALSE(board.is_legal_move(board.pos(3, 6), true));
+
+    Board exact_five;
+    for (int col = 1; col <= 4; ++col)
+        exact_five.make_move(exact_five.pos(3, col), true);
+    const int winning_move = exact_five.pos(3, 5);
+    EXPECT_TRUE(exact_five.is_legal_move(winning_move, true));
+    exact_five.make_move(winning_move, true);
+    EXPECT_TRUE(exact_five.wins_at(winning_move, true));
+
+    Board white_overline;
+    for (int col = 1; col <= 5; ++col)
+        white_overline.make_move(white_overline.pos(3, col), false);
+    white_overline.make_move(white_overline.pos(3, 6), false);
+    EXPECT_TRUE(white_overline.check_win());
+}
+
+TEST_F(BoardTest, RenjuRejectsBlackDoubleFourAndDoubleThree)
+{
+    g_config.rule = GOMOCUP_RULE_RENJU;
+    Board double_four;
+    for (int col : {2, 4, 5})
+        double_four.make_move(double_four.pos(3, col), true);
+    for (int row : {2, 4, 5})
+        double_four.make_move(double_four.pos(row, 3), true);
+    EXPECT_FALSE(double_four.is_legal_move(double_four.pos(3, 3), true));
+
+    Board double_three;
+    double_three.make_move(double_three.pos(3, 2), true);
+    double_three.make_move(double_three.pos(3, 4), true);
+    double_three.make_move(double_three.pos(2, 3), true);
+    double_three.make_move(double_three.pos(4, 3), true);
+    EXPECT_FALSE(double_three.is_legal_move(double_three.pos(3, 3), true));
+    EXPECT_TRUE(double_three.is_legal_move(double_three.pos(3, 3), false));
+}
+
+TEST_F(BoardTest, UnplayableProtocolMarkersAreNotLegalMoves)
+{
+    Board board;
+    const int marked = board.pos(3, 3);
+    board.mark_unplayable(marked);
+
+    EXPECT_FALSE(board.is_legal_move(marked, true));
+    EXPECT_FALSE(board.is_legal_move(marked, false));
+    EXPECT_FALSE(board.test_pos(marked));
 }

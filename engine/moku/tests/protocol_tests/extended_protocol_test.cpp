@@ -68,6 +68,7 @@ protected:
         g_config.max_depth = 8;
         g_config.max_nodes = 0;
         g_config.max_memory = 0;
+        g_config.rule = 0;
         g_config.cores = 1;
         g_config.debug_output = false;
         saved_cerr = std::cerr.rdbuf(diagnostics.rdbuf());
@@ -79,6 +80,16 @@ protected:
         g_config = saved_config;
     }
 };
+
+TEST_F(ExtendedProtocolTest, InfoRuleSelectsExactFiveAndRenju)
+{
+    TestExtendedEngine engine;
+
+    EXPECT_TRUE(engine.execute("INFO rule 1").empty());
+    EXPECT_EQ(g_config.rule, GOMOCUP_RULE_EXACT_FIVE);
+    EXPECT_TRUE(engine.execute("INFO rule 4").empty());
+    EXPECT_EQ(g_config.rule, GOMOCUP_RULE_RENJU);
+}
 
 TEST_F(ExtendedProtocolTest, InfoMaxMemoryResizesImmediatelyAndPreservesBoard)
 {

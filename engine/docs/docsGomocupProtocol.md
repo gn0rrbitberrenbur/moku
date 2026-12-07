@@ -132,10 +132,12 @@ DONE
 The engine then responds with a move in `X,Y` format. According to the reference,
 the manager sends `RESTART` first if a game is already in progress.
 
-**moku:** The existing board is discarded when `BOARD` is received. Only field
-values `1` and `2` are applied; `3` is not implemented. The engine uses stone
-counts to infer the colors: equal counts put the engine on move as Black, and
-one extra opponent stone puts it on move as White.
+**moku:** The existing board is discarded when `BOARD` is received. Field values
+`1` and `2` are applied as stones; field `3` is retained as an unavailable square
+and is never selected for a move. The engine uses stone counts to infer the colors:
+equal counts put the engine on move as Black, and one extra opponent stone puts
+it on White's turn. Both cases are covered by
+the [binary protocol tests](docsTests.md#4-protocol-test-harness).
 Incomplete or invalid blocks are not comprehensively validated.
 
 ## 4. Settings with INFO
@@ -150,20 +152,23 @@ be reported only when the next command requiring a response is received.
 | `time_left` | Remaining game time in milliseconds | Stored but not used for time management |
 | `max_memory` | Memory limit in bytes; `0` means unlimited | Metadata-only in `gomocup_moku`; the extended engine bounds TT entry storage, with `0` restoring default capacity |
 | `game_type` | `0`: human, `1`: engine, `2`: tournament, `3`: network tournament | Stored |
-| `rule` | Bitmask for rule variants | Stored; does not change the game rules |
+| `rule` | Bitmask for rule variants | Implements Standard (bit 1) and Renju (bit 4); bits 2 and 8 are stored only |
 | `evaluate` | Mouse position `X,Y` for optional debug evaluation | Ignored |
 | `folder` | Directory for persistent data | Stored; currently read only up to the next whitespace character |
 | `depth` | moku extension, not part of the linked specification | Sets the maximum search depth to a value from 1 to 20 |
 
 The specification's `rule` bits can be combined:
 
-- `1`: Exactly five stones in a row win.
+- `1`: Exactly five stones in a row win for both colors (Standard).
 - `2`: Continuous play.
-- `4`: Renju.
+- `4`: Renju. Black wins with exactly five and may not make an overline,
+  double-four, or double-three; White wins with five or more.
 - `8`: Caro.
 
-Storing a `rule` value in moku does not mean that the corresponding variant
-is implemented.
+Send `INFO rule 1` for Standard or `INFO rule 4` for Renju. If bit 4 is set,
+Renju's rules take precedence over bit 1. Bit 2 and bit 8 do not alter moku's
+game behavior. Changing the value clears cached search results. The command
+produces no stdout response, as required for `INFO`.
 
 When game time is limited, the manager sends `time_left` before each move
 request. Negative values are possible; `2147483647` represents unlimited

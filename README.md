@@ -47,6 +47,9 @@ ctest --test-dir build -C Release --output-on-failure --no-tests=error
 To build only selected components, set the corresponding `MOKU_BUILD_ENGINE`, `MOKU_BUILD_TESTS`, or `MOKU_BUILD_NNUE`
 CMake option to `OFF` during configuration.
 
+The [test reference](engine/docs/docsTests.md#4-protocol-test-harness) also
+describes how to run the standalone binary protocol checks with Python 3.
+
 ### WebAssembly build
 The project can build the `extended_moku` engine for WebAssembly using Emscripten.
 

@@ -74,7 +74,7 @@ int MinimaxAgent::get_best_move_timed(Board& board, bool is_black, int time_limi
     float best_score = 0;
 
     // get moves
-    std::vector<int> moves = evaluator.get_valid_moves(board);
+    std::vector<int> moves = evaluator.get_valid_moves(board, is_black);
     root_candidates_count = moves.size();
 
     if (moves.empty())
@@ -309,7 +309,7 @@ float MinimaxAgent::minimax(Board& board, int depth, float alpha, float beta, bo
         return eval;
     }
 
-    std::vector<int> moves = evaluator.get_valid_moves(board);
+    std::vector<int> moves = evaluator.get_valid_moves(board, is_maximizing);
 
     if (moves.empty())
     {
@@ -442,7 +442,7 @@ int MinimaxAgent::get_best_move(Board& board, bool is_black)
 {
     reset_search_metrics(0);
 
-    std::vector<int> moves = evaluator.get_valid_moves(board);
+    std::vector<int> moves = evaluator.get_valid_moves(board, is_black);
     root_candidates_count = moves.size();
 
     if (moves.empty())
@@ -526,7 +526,7 @@ int MinimaxAgent::get_best_move_timed_smp(Board& board, bool is_black, int time_
     // shared state
     reset_search_metrics(time_limit_ms);
 
-    std::vector<int> root_moves = evaluator.get_valid_moves(board);
+    std::vector<int> root_moves = evaluator.get_valid_moves(board, is_black);
     root_candidates_count = root_moves.size();
     if (root_moves.empty())
     {

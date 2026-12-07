@@ -1,5 +1,238 @@
 #include "game/board.hpp"
 
+#include <algorithm>
+#include <array>
+#include <cstdint>
+#include <unordered_map>
+#include <utility>
+#include <vector>
+
+namespace
+{
+constexpr std::array<std::pair<int, int>, 4> DIRECTIONS = {
+    {{1, 0}, {0, 1}, {1, 1}, {1, -1}}};
+
+int run_length(const Board& board, int pos, bool is_black, int dx, int dy)
+{
+    const auto& stones = is_black ? board.black : board.white;
+    int count = 1;
+    for (int sign : {-1, 1})
+    {
+        int row = board.row(pos) + sign * dy;
+        int col = board.col(pos) + sign * dx;
+        while (board.in_bounds(row, col) && stones[board.pos(row, col)])
+        {
+            ++count;
+            row += sign * dy;
+            col += sign * dx;
+        }
+    }
+    return count;
+}
+
+bool requires_exact_five(bool is_black)
+{
+    if ((g_config.rule & GOMOCUP_RULE_RENJU) != 0)
+        return is_black;
+    return (g_config.rule & GOMOCUP_RULE_EXACT_FIVE) != 0;
+}
+
+struct RenjuState
+{
+    std::bitset<MAX_SQUARES> black;
+    int move;
+
+    bool operator==(const RenjuState& other) const
+    {
+        return move == other.move && black == other.black;
+    }
+};
+
+struct RenjuStateHash
+{
+    std::size_t operator()(const RenjuState& state) const
+    {
+        std::size_t hash = static_cast<std::size_t>(state.move);
+        for (int start = 0; start < MAX_SQUARES; start += 64)
+        {
+            std::uint64_t word = 0;
+            const int end = std::min(start + 64, MAX_SQUARES);
+            for (int bit = start; bit < end; ++bit)
+            {
+                if (state.black[bit])
+                    word |= std::uint64_t{1} << (bit - start);
+            }
+            hash ^= static_cast<std::size_t>(word) + 0x9e3779b9 + (hash << 6) + (hash >> 2);
+        }
+        return hash;
+    }
+};
+
+using RenjuCache = std::unordered_map<RenjuState, bool, RenjuStateHash>;
+
+bool is_legal_renju_black_move(const Board& board, int move, RenjuCache& cache);
+
+int count_four_patterns(const Board& board, int move)
+{
+    std::vector<std::array<int, 4>> patterns;
+    for (const auto& [dx, dy] : DIRECTIONS)
+    {
+        for (int start = -4; start <= 0; ++start)
+        {
+            bool in_bounds = true;
+            int black_count = 0;
+            int empty_pos = -1;
+            std::array<int, 4> stones{};
+            int stone_index = 0;
+
+            for (int offset = 0; offset < 5; ++offset)
+            {
+                const int row = board.row(move) + (start + offset) * dy;
+                const int col = board.col(move) + (start + offset) * dx;
+                if (!board.in_bounds(row, col))
+                {
+                    in_bounds = false;
+                    break;
+                }
+
+                const int pos = board.pos(row, col);
+                if (board.black[pos])
+                {
+                    if (stone_index < static_cast<int>(stones.size()))
+                        stones[stone_index] = pos;
+                    ++black_count;
+                    ++stone_index;
+                }
+                else if (!board.white[pos] && !board.unplayable[pos])
+                {
+                    empty_pos = pos;
+                }
+                else
+                {
+                    in_bounds = false;
+                    break;
+                }
+            }
+
+            if (!in_bounds || black_count != 4 || empty_pos < 0 ||
+                std::find(stones.begin(), stones.end(), move) == stones.end())
+                continue;
+
+            Board completed = board;
+            completed.black.set(empty_pos);
+            if (run_length(completed, empty_pos, true, dx, dy) != 5)
+                continue;
+
+            std::sort(stones.begin(), stones.end());
+            if (std::find(patterns.begin(), patterns.end(), stones) == patterns.end())
+                patterns.push_back(stones);
+        }
+    }
+    return static_cast<int>(patterns.size());
+}
+
+int count_open_three_patterns(const Board& board, int move, RenjuCache& cache)
+{
+    std::vector<std::array<int, 3>> patterns;
+    for (const auto& [dx, dy] : DIRECTIONS)
+    {
+        for (int start = -3; start <= 0; ++start)
+        {
+            std::array<int, 3> stones{};
+            int stone_index = 0;
+            int extension = -1;
+            bool valid = true;
+
+            for (int offset = 0; offset < 4; ++offset)
+            {
+                const int row = board.row(move) + (start + offset) * dy;
+                const int col = board.col(move) + (start + offset) * dx;
+                if (!board.in_bounds(row, col))
+                {
+                    valid = false;
+                    break;
+                }
+
+                const int pos = board.pos(row, col);
+                if (board.black[pos])
+                {
+                    if (stone_index < static_cast<int>(stones.size()))
+                        stones[stone_index] = pos;
+                    ++stone_index;
+                }
+                else if (!board.white[pos] && !board.unplayable[pos])
+                {
+                    extension = pos;
+                }
+                else
+                {
+                    valid = false;
+                    break;
+                }
+            }
+
+            if (!valid || stone_index != 3 || extension < 0 ||
+                std::find(stones.begin(), stones.end(), move) == stones.end())
+                continue;
+
+            const int before_row = board.row(move) + (start - 1) * dy;
+            const int before_col = board.col(move) + (start - 1) * dx;
+            const int after_row = board.row(move) + (start + 4) * dy;
+            const int after_col = board.col(move) + (start + 4) * dx;
+            if (!board.in_bounds(before_row, before_col) || !board.in_bounds(after_row, after_col))
+                continue;
+
+            const int before = board.pos(before_row, before_col);
+            const int after = board.pos(after_row, after_col);
+            if (board.black[before] || board.white[before] || board.unplayable[before] ||
+                board.black[after] || board.white[after] || board.unplayable[after])
+                continue;
+
+            if (!is_legal_renju_black_move(board, extension, cache))
+                continue;
+
+            std::sort(stones.begin(), stones.end());
+            if (std::find(patterns.begin(), patterns.end(), stones) == patterns.end())
+                patterns.push_back(stones);
+        }
+    }
+    return static_cast<int>(patterns.size());
+}
+
+bool is_legal_renju_black_move(const Board& board, int move, RenjuCache& cache)
+{
+    const RenjuState key{board.black, move};
+    const auto cached = cache.find(key);
+    if (cached != cache.end())
+        return cached->second;
+
+    if (move < 0 || move >= board.squares() || board.test_pos(move) || board.unplayable[move])
+        return false;
+
+    Board after = board;
+    after.black.set(move);
+
+    bool overline = false;
+    bool exact_five = false;
+    for (const auto& [dx, dy] : DIRECTIONS)
+    {
+        const int run = run_length(after, move, true, dx, dy);
+        overline = overline || run > 5;
+        exact_five = exact_five || run == 5;
+    }
+
+    bool legal = !overline;
+    if (legal && !exact_five)
+    {
+        legal = count_four_patterns(after, move) < 2;
+        if (legal)
+            legal = count_open_three_patterns(after, move, cache) < 2;
+    }
+    cache.emplace(key, legal);
+    return legal;
+}
+} // namespace
+
 /**
  * This file implements the Board class defined in ../include/board.hpp, which represents the game
  * state of Gomoku. The Board class uses two bitsets to track the positions of black and white
@@ -81,84 +314,66 @@ bool Board::test_pos(int pos) const
 }
 
 /**
- * Checks if either player has won the game by having five pieces in a row.
- * This function checks both the black and white bitsets for any sequence of five
- * consecutive pieces in any direction (horizontal, vertical, diagonal).
+ * Checks whether either player has won under the configured Gomocup rule.
  * @param None
  * @return boolean ; true if either player has won, false otherwise
  */
 bool Board::check_win() const
 {
-    return check_five(black) || check_five(white);
+    return has_won(true) || has_won(false);
 }
 
-/**
- * Checks if the given bitset (representing either black or white pieces) contains a sequence of
- * five consecutive pieces in any direction.
- * @param board A bitset representing the positions of either black or white pieces on the board.
- * @return boolean ; true if there is a sequence of five consecutive pieces, false otherwise.
- */
-bool Board::check_five(const std::bitset<MAX_SQUARES>& pieces) const
+bool Board::has_won(bool is_black) const
 {
-    for (int p = 0; p < squares(); p++)
+    const auto& stones = is_black ? black : white;
+    bool exact_five = false;
+    bool overline = false;
+    for (int pos = 0; pos < squares(); ++pos)
     {
-        if (!pieces[p])
+        if (!stones[pos])
             continue;
-
-        int r = row(p);
-        int c = col(p);
-
-        // 4 directions: horizontal, vertical, diagonal down-right, diagonal up-right
-        static const int dx[] = {1, 0, 1, 1};
-        static const int dy[] = {0, 1, 1, -1};
-
-        for (int dir = 0; dir < 4; dir++)
+        for (const auto& [dx, dy] : DIRECTIONS)
         {
-            int count = 1;
-
-            // count forward
-            for (int i = 1; i < 5; i++)
-            {
-                int nr = r + dy[dir] * i;
-                int nc = c + dx[dir] * i;
-                if (!in_bounds(nr, nc) || !pieces[pos(nr, nc)])
-                    break;
-                count++;
-            }
-
-            if (count >= 5)
-                return true;
+            const int run = run_length(*this, pos, is_black, dx, dy);
+            exact_five = exact_five || run == 5;
+            overline = overline || run > 5;
         }
     }
-    return false;
+    if ((g_config.rule & GOMOCUP_RULE_RENJU) != 0 && is_black)
+        return exact_five && !overline;
+    return requires_exact_five(is_black) ? exact_five : exact_five || overline;
 }
 
-// new
 bool Board::wins_at(int move, bool is_black) const
 {
-    const std::bitset<MAX_SQUARES>& pieces = is_black ? black : white;
-    int r = row(move);
-    int c = col(move);
-
-    static const int dx[] = {1, 0, 1, 1};
-    static const int dy[] = {0, 1, 1, -1};
-
-    for (int dir = 0; dir < 4; dir++)
+    if (move < 0 || move >= squares())
+        return false;
+    bool exact_five = false;
+    bool overline = false;
+    for (const auto& [dx, dy] : DIRECTIONS)
     {
-        int count = 1;
-        for (int s = -1; s <= 1; s += 2)
-        {
-            int nr = r + dy[dir] * s;
-            int nc = c + dx[dir] * s;
-            while (in_bounds(nr, nc) && pieces[pos(nr, nc)])
-            {
-                count++;
-                nr += dy[dir] * s;
-                nc += dx[dir] * s;
-            }
-        }
-        if (count >= 5)
-            return true;
+        const int run = run_length(*this, move, is_black, dx, dy);
+        exact_five = exact_five || run == 5;
+        overline = overline || run > 5;
     }
-    return false;
+    if ((g_config.rule & GOMOCUP_RULE_RENJU) != 0 && is_black)
+        return exact_five && !overline;
+    return requires_exact_five(is_black) ? exact_five : exact_five || overline;
+}
+
+bool Board::is_legal_move(int move, bool is_black) const
+{
+    if (move < 0 || move >= squares() || test_pos(move) || unplayable[move])
+        return false;
+    if (!is_black || (g_config.rule & GOMOCUP_RULE_RENJU) == 0)
+        return true;
+
+    RenjuCache cache;
+    return is_legal_renju_black_move(*this, move, cache);
+}
+
+void Board::mark_unplayable(int move)
+{
+    if (move >= 0 && move < squares())
+        unplayable.set(move);
 }

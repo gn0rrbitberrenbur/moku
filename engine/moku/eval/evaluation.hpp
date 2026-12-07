@@ -33,7 +33,7 @@ public:
     float evaluate_board(const Board& board) const;
     // evaluation relative to the side to move (convention for NNUE targets)
     float evaluate_board_stm(const Board& board, bool black_to_move) const;
-    std::vector<int> get_valid_moves(const Board& board) const;
+    std::vector<int> get_valid_moves(const Board& board, bool is_black = false) const;
     int move_priority(const Board& board, int move, bool is_black) const;
 
     int score_window(const Board& board, int pos, int dx, int dy, bool is_black) const;

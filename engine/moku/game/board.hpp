@@ -11,9 +11,10 @@ constexpr int MAX_SQUARES = MAX_SIZE * MAX_SIZE; // 400
 class Board
 {
 public:
-    // bitset with max size
+    // Stone positions and protocol-marked unavailable squares.
     std::bitset<MAX_SQUARES> black;
     std::bitset<MAX_SQUARES> white;
+    std::bitset<MAX_SQUARES> unplayable;
 
     // dynamic bitset size based on config
     int size() const
@@ -49,8 +50,9 @@ public:
     void undo_move(int pos);
     bool test_pos(int pos) const;
     bool check_win() const;
+    bool has_won(bool is_black) const;
     bool wins_at(int pos, bool is_black) const;
+    bool is_legal_move(int pos, bool is_black) const;
+    void mark_unplayable(int pos);
 
-private:
-    bool check_five(const std::bitset<MAX_SQUARES>& board) const;
 };

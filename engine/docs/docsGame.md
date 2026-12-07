@@ -1,15 +1,16 @@
 # Game Module Reference
-The game module represents Gomoku positions using two fixed-size bitsets and
-provides move mutation, coordinate helpers, win detection, and text display.
-It does not manage turn order, validate complete games, or enforce rule variants.
+The game module represents Gomoku positions using fixed-size bitsets and provides
+move mutation, coordinate helpers, win detection, Renju legality checks, and text
+display. It does not manage turn order or validate complete games.
 
 ## 1. Representation
-`Board` exposes two public members:
+`Board` exposes three public bitsets:
 
 | Member | Type | Meaning |
 | --- | --- | --- |
 | `black` | `std::bitset<MAX_SQUARES>` | Squares occupied by black |
 | `white` | `std::bitset<MAX_SQUARES>` | Squares occupied by white |
+| `unplayable` | `std::bitset<MAX_SQUARES>` | Squares marked unavailable by a protocol `BOARD` field 3 |
 
 `MAX_SIZE` is 20 and `MAX_SQUARES` is 400. A newly constructed board has no stones.
 The active dimensions are read from `g_config.board_size`; there is no per-board
@@ -38,8 +39,11 @@ position 112 and algebraic square `H8`.
 | `make_move(pos, is_black)` | Sets the selected color's bit |
 | `undo_move(pos)` | Clears both colors at the index |
 | `test_pos(pos)` | Reports whether either color occupies the square |
-| `check_win()` | Checks whether either color has a line of at least five |
-| `wins_at(move, is_black)` | Checks lines through a supplied move for one color |
+| `check_win()` | Checks whether either color has won under the configured rule |
+| `wins_at(move, is_black)` | Checks the configured win condition through a supplied move |
+| `has_won(is_black)` | Checks the configured win condition for one color |
+| `is_legal_move(pos, is_black)` | Checks occupancy, protocol markers, and Renju restrictions |
+| `mark_unplayable(pos)` | Marks a protocol-provided unavailable square |
 | `output_board()` | Prints a human-readable board to stdout |
 
 Mutation methods do not enforce occupancy, alternation, or active-board bounds.
@@ -48,16 +52,22 @@ can still lie outside the active board. Some bitset accessors throw for indices
 outside storage; others do not provide checked access.
 
 ## 3. Win Detection
-`check_win()` scans occupied squares in four directions: horizontal, vertical,
-diagonal down-right, and diagonal up-right. `wins_at()` counts connected stones
-in both directions through the supplied move and is used after search moves.
+`check_win()` and `wins_at()` scan horizontal, vertical, and both diagonal
+directions. The Gomocup `rule` setting controls winning lines:
 
-Both methods accept five or more connected stones as a win. They do not implement
-exact-five, forbidden Renju moves, Caro conditions, or continuous-play rules.
-The `rule` configuration field does not change this behavior.
+- `rule` bit 1 requires exactly five for both colors.
+- `rule` bit 4 selects Renju: White wins with five or more; Black wins with
+  exactly five and may not make an overline, double-four, or double-three.
+- With neither bit set, five or more wins.
+
+Renju double-three detection counts only threes that can be extended to a straight
+open four by a legal Black move. A Black exact-five win takes precedence over
+double-four and double-three restrictions; an overline remains forbidden.
+The engine does not implement Caro or continuous-play rules.
 
 `wins_at()` assumes the move has already been placed for the selected color.
-It is not a general legality check or a substitute for validating the center stone.
+`is_legal_move()` is the legality check used by search; it does not validate
+positions already supplied as stones by a manager.
 
 ## 4. Usage Example
 ```cpp
@@ -69,7 +79,7 @@ g_config.board_size = 15;
 Board board;
 const int move = board.pos(7, 7);
 
-if (board.in_bounds(7, 7) && !board.test_pos(move))
+if (board.in_bounds(7, 7) && board.is_legal_move(move, true))
 {
     board.make_move(move, true);
     const bool won = board.wins_at(move, true);
